@@ -5,7 +5,20 @@ import type { SpeechMetrics } from "@/lib/db/speech";
 import { fillerText } from "@/lib/scoring/report";
 import type { Band } from "@/lib/scoring/score";
 import { estimate } from "@/components/ui/progress-bar";
-import { decimal, fillerTarget, focusAreas, loadReport, sessionStats, strongest, timecode, transcriptLines, type ReportView } from "@/lib/report/view";
+import {
+  decimal,
+  fastestWindow,
+  fillerTarget,
+  focusAreas,
+  hasPendingContent,
+  loadReport,
+  reportEmailHref,
+  sessionStats,
+  strongest,
+  timecode,
+  transcriptLines,
+  type ReportView,
+} from "@/lib/report/view";
 
 const ID = "11111111-1111-4111-8111-111111111111";
 
@@ -186,5 +199,57 @@ describe("report helpers", () => {
     ] as unknown as ReportView["answers"];
     expect(sessionStats(answers)).toEqual({ fillersPerMinute: 1, longPauses: 1, wordsPerMinute: 90 });
     expect(sessionStats([])).toEqual({ fillersPerMinute: null, longPauses: 0, wordsPerMinute: null });
+  });
+});
+
+describe("fastestWindow", () => {
+  const word = (text: string, startMs: number) => ({ text, startMs, endMs: startMs + 200, language: "id" as const });
+  const slow = Array.from({ length: 20 }, (_, i) => word("pelan", i * 1500));
+  const fast = Array.from({ length: 60 }, (_, i) => word("cepat", 30_000 + i * 250));
+  const speech = { words: [...slow, ...fast], fillers: [], pauses: [], durationMs: 60_000 };
+
+  it("finds the 15-second stretch with the most words per minute", () => {
+    const window = fastestWindow(speech);
+    expect(window).not.toBeNull();
+    expect(window!.startMs).toBe(30_000);
+    expect(window!.endMs).toBe(45_000);
+    expect(window!.wordsPerMinute).toBe(240);
+    expect(window!.text.startsWith("cepat")).toBe(true);
+  });
+
+  it("does not count pauses as speaking time or lexical fillers as words", () => {
+    const withPause = { ...speech, pauses: [{ startMs: 37_500, endMs: 45_000, long: true }] };
+    expect(fastestWindow(withPause)!.wordsPerMinute).toBeGreaterThan(240);
+    const lexical = { ...speech, fillers: fast.map((w) => ({ token: "jadi", startMs: w.startMs, endMs: w.endMs, kind: "lexical" as const })) };
+    expect(fastestWindow(lexical)!.text.includes("cepat")).toBe(false);
+  });
+
+  it("skips answers shorter than the window", () => {
+    expect(fastestWindow({ ...speech, durationMs: 10_000 })).toBeNull();
+  });
+});
+
+describe("hasPendingContent", () => {
+  it("follows each answer's own status, not the saved report flag", () => {
+    expect(hasPendingContent({ answers: [{ status: "analyzed", contentStatus: "pending" }] as never })).toBe(true);
+    expect(hasPendingContent({ answers: [{ status: "analyzed", contentStatus: "not_scored" }] as never })).toBe(false);
+    expect(hasPendingContent({ answers: [{ status: "skipped", contentStatus: "pending" }] as never })).toBe(false);
+  });
+});
+
+describe("reportEmailHref", () => {
+  it("opens the mail app with the scores, the disclaimer and the report link", () => {
+    const href = reportEmailHref(
+      { overallScore: 78, dimensionScores: [{ id: "pace", score: 60 }], answers: [] },
+      "Backend developer",
+      "https://echocv.test/report/1",
+      { pace: "Kecepatan bicara" },
+    );
+    expect(href.startsWith("mailto:?subject=")).toBe(true);
+    const body = decodeURIComponent(href.split("&body=")[1]);
+    expect(body).toContain("Skor latihan: 78 dari 100");
+    expect(body).toContain("- Kecepatan bicara: 60");
+    expect(body).toContain("bukan prediksi hasil wawancara kerja");
+    expect(body).toContain("https://echocv.test/report/1");
   });
 });

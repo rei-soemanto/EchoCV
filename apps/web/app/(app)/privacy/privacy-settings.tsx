@@ -89,12 +89,17 @@ export function PrivacySettings({ initial }: { initial: OptionalConsents }) {
       <section className="flex flex-col gap-3 border-t border-border-default pt-6">
         <h2 className="text-h2">Unduh data saya</h2>
         <p className="text-body text-ink-secondary">
-          Unduh salinan resmi data akun, riwayat sesi latihan, transkrip, dan laporan evaluasi Anda dalam format terstruktur JSON (portabilitas data sesuai UU PDP No. 27/2022). Berkas rekaman tidak disertakan.
+          Unduh salinan data akun, persetujuan, riwayat sesi latihan, transkrip dan skor Anda sebagai PDF yang mudah dibaca. Untuk memindahkan data ke layanan lain (portabilitas data sesuai UU PDP No. 27/2022), unduh juga versi JSON lengkap. Berkas rekaman tidak disertakan.
         </p>
-        <a href="/api/account/export" download className={buttonVariants({ variant: "outline", className: "w-fit" })}>
-          <Image src="/icons/arrow-right-dark.svg" alt="" width={20} height={20} />
-          Unduh salinan data
-        </a>
+        <div className="flex flex-wrap items-center gap-4">
+          <a href="/api/account/export" download className={buttonVariants({ variant: "outline", className: "w-fit" })}>
+            <Image src="/icons/arrow-right-dark.svg" alt="" width={20} height={20} />
+            Unduh salinan data (PDF)
+          </a>
+          <a href="/api/account/export?format=json" download className={buttonVariants({ variant: "link", size: "text" })}>
+            Unduh JSON lengkap
+          </a>
+        </div>
       </section>
 
       <section className="flex flex-col gap-3 border-t border-border-default pt-6">

@@ -1,6 +1,8 @@
 {
-  "version": "0.2.0",
+  "version": "0.3.0",
   "note": "Placeholder weights. Smile is feedback only and never counts in the overall score (BR-09). Calibrate against HR practitioner ratings in ml/eval before relying on the overall score.",
+  "offTopic": { "relevanceBelow": 30 },
+  "inappropriateLanguage": { "clarityMax": 50 },
   "dimensions": [
     { "id": "eye_contact", "label": { "en": "Eye contact", "id": "Kontak mata" }, "source": "vision", "weight": 0.125 },
     { "id": "smile", "label": { "en": "Smile", "id": "Senyum" }, "source": "vision", "weight": 0 },

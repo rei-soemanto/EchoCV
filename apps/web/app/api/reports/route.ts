@@ -1,15 +1,20 @@
+import sessionSettings from "@echocv/shared/session.json";
+
 import type { Language } from "@/lib/db/sessions";
 import type { SpeechMetrics } from "@/lib/db/speech";
 import { AUDIO_BUCKET, isUuid, type VisualMetrics } from "@/lib/db/uploads";
 import { DEFAULT_LLM_MODEL, scoreContent, type ContentResult } from "@/lib/llm/gemini";
+import { inappropriateWords } from "@/lib/scoring/inappropriate";
 import { buildReport, type ScoredAnswer } from "@/lib/scoring/report";
 import {
   answerMetrics,
   contentScore,
   deliveryScores,
   findBand,
+  isOffTopic,
   RUBRIC_VERSION,
   type Band,
+  type ContentParts,
   type Scores,
 } from "@/lib/scoring/score";
 import { createClient } from "@/lib/supabase/server";
@@ -24,7 +29,12 @@ type AnswerRow = {
   status: string;
   speech_metrics: SpeechMetrics | null;
   visual_metrics: VisualMetrics | null;
-  scores: { content?: number; content_feedback?: { strength: string; improvement: string } } | null;
+  scores: {
+    content?: number;
+    content_feedback?: { strength: string; improvement: string } | null;
+    content_parts?: ContentParts | null;
+    content_attempts?: number;
+  } | null;
   content_status: string;
 };
 
@@ -102,53 +112,64 @@ export async function POST(request: Request) {
   const model = process.env.LLM_MODEL || DEFAULT_LLM_MODEL;
   const modelVersions = { llm: model, scoring_bands: bandsVersion };
 
-  const scored: ScoredAnswer[] = [];
-  for (const answer of analyzed.sort(
+  const ordered = analyzed.sort(
     (a, b) => questionById.get(a.session_question_id)!.position - questionById.get(b.session_question_id)!.position,
-  )) {
-    const question = questionById.get(answer.session_question_id)!;
-    const metrics = answerMetrics(answer.speech_metrics, answer.visual_metrics, language);
-    const scores: Scores = deliveryScores(metrics, bands, language);
-    let content = answer.content_status === "scored" ? (answer.scores?.content_feedback ?? null) : null;
-    let contentStatus = answer.content_status;
+  );
+  const scored: ScoredAnswer[] = await Promise.all(
+    ordered.map(async (answer) => {
+      const question = questionById.get(answer.session_question_id)!;
+      const metrics = answerMetrics(answer.speech_metrics, answer.visual_metrics, language);
+      const scores: Scores = deliveryScores(metrics, bands, language);
+      const flagged = inappropriateWords(answer.speech_metrics);
+      const saved = answer.scores ?? {};
+      let content = answer.content_status === "scored" ? (saved.content_feedback ?? null) : null;
+      let parts = saved.content_parts ?? null;
+      let attempts = saved.content_attempts ?? 0;
+      let contentStatus = answer.content_status;
 
-    if (answer.content_status === "scored" && answer.scores?.content !== undefined) {
-      scores.content = answer.scores.content;
-    } else {
-      const transcript = answer.speech_metrics?.transcript?.trim() ?? "";
-      const wordCount = answer.speech_metrics?.words.length ?? 0;
-      let result: ContentResult | null = null;
-      if (wordCount < MIN_WORDS_FOR_CONTENT) {
-        result = { star: 0, relevance: 0, clarity: 0, strength: "", improvement: "" };
+      if (answer.content_status === "scored" && saved.content !== undefined) {
+        scores.content = saved.content;
+      } else if ((answer.speech_metrics?.words.length ?? 0) < MIN_WORDS_FOR_CONTENT) {
+        parts = { star: 0, relevance: 0, clarity: 0 };
+        scores.content = 0;
+        content = null;
+        contentStatus = "not_scored";
+      } else if (attempts >= sessionSettings.maxContentAttempts) {
+        contentStatus = "not_scored";
       } else {
-        result = await scoreContent(question.question_text, transcript, language).catch(() => null);
+        attempts += 1;
+        const transcript = answer.speech_metrics!.transcript.trim();
+        const result: ContentResult | null = await scoreContent(question.question_text, transcript, language).catch(() => null);
+        if (result) {
+          parts = { star: result.star, relevance: result.relevance, clarity: result.clarity };
+          scores.content = contentScore(result, metrics, bands, language, flagged.length);
+          content = { strength: result.strength, improvement: result.improvement };
+          contentStatus = "scored";
+        } else {
+          contentStatus = attempts >= sessionSettings.maxContentAttempts ? "not_scored" : "pending";
+        }
       }
-      if (result) {
-        scores.content = contentScore(result, metrics, bands, language);
-        content = result.strength ? { strength: result.strength, improvement: result.improvement } : null;
-        contentStatus = "scored";
-      } else {
-        contentStatus = "pending";
-      }
-    }
 
-    await supabase
-      .from("answers")
-      .update({
-        scores: { ...scores, content_feedback: content },
-        content_status: contentStatus,
-        rubric_version: RUBRIC_VERSION,
-        model_versions: modelVersions,
-      })
-      .eq("id", answer.id);
-    scored.push({
-      answerIndex: question.position as number,
-      scores,
-      speech: answer.speech_metrics,
-      visual: answer.visual_metrics,
-      content,
-    });
-  }
+      await supabase
+        .from("answers")
+        .update({
+          scores: { ...scores, content_feedback: content, content_parts: parts, content_attempts: attempts },
+          content_status: contentStatus,
+          rubric_version: RUBRIC_VERSION,
+          model_versions: modelVersions,
+        })
+        .eq("id", answer.id);
+      return {
+        answerIndex: question.position as number,
+        scores,
+        speech: answer.speech_metrics,
+        visual: answer.visual_metrics,
+        content,
+        offTopic: contentStatus === "scored" && isOffTopic(parts),
+        inappropriate: flagged,
+      };
+    }),
+  );
 
   const eyeContactBand = findBand(bands, "eye_contact", language);
   const report = buildReport(sessionId, scored, language, eyeContactBand?.ideal_low ?? null);

@@ -35,11 +35,19 @@ export default async function InterviewRoomPage(props: PageProps<"/practice/room
   if ("problem" in opened) return <Unavailable description={opened.problem!} />;
   const { questions, answers } = opened;
 
-  const done = new Set(
-    answers.filter((a) => a.status === "analyzed" || a.status === "skipped").map((a) => a.session_question_id),
-  );
-  const next = questions.findIndex((q) => !done.has(q.id));
+  const statusOf = new Map(answers.map((a) => [a.session_question_id, a.status]));
+  const handled = questions.flatMap((q, i) => (statusOf.get(q.id) === "analyzed" || statusOf.get(q.id) === "skipped" ? [i] : []));
+  const skipped = questions.flatMap((q, i) => (statusOf.get(q.id) === "skipped" ? [i] : []));
+  const next = questions.findIndex((_, i) => !handled.includes(i));
   const startAt = next === -1 ? questions.length : next;
 
-  return <InterviewRoom sessionId={opened.sessionId} questions={questions} startAt={startAt} />;
+  return (
+    <InterviewRoom
+      sessionId={opened.sessionId}
+      questions={questions}
+      startAt={startAt}
+      initialHandled={handled}
+      initialSkipped={skipped}
+    />
+  );
 }

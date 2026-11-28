@@ -117,9 +117,9 @@ describe("POST /api/reports", () => {
     expect(llm).toHaveBeenCalledWith("Tell me about yourself", "I built the payments API", "en");
     expect(llm).toHaveBeenCalledTimes(1);
 
-    expect(db.reports[0]).toMatchObject({ session_id: SESSION, user_id: USER, overall_score: report.overallScore, rubric_version: "0.2.0" });
+    expect(db.reports[0]).toMatchObject({ session_id: SESSION, user_id: USER, overall_score: report.overallScore, rubric_version: "0.3.0" });
     expect(db.reports[0].model_versions).toMatchObject({ scoring_bands: "0.1.0" });
-    expect(db.answers[0]).toMatchObject({ content_status: "scored", rubric_version: "0.2.0" });
+    expect(db.answers[0]).toMatchObject({ content_status: "scored", rubric_version: "0.3.0" });
     expect(db.answers[0].scores).toMatchObject({ content: 80, content_feedback: { improvement: "Describe the situation first." } });
 
     expect(removed).toEqual([`${USER}/${SESSION}/a0/x.webm`]);
@@ -160,6 +160,62 @@ describe("POST /api/reports", () => {
     expect(report.dimensionScores).toContainEqual({ id: "content", score: 0 });
   });
 
+  it("marks a near-silent answer as not scored so the rescore button does not loop", async () => {
+    db.answers[0].speech_metrics = { ...speech, words: words.slice(0, 2), transcript: "I built" };
+    await post({ session_id: SESSION });
+    expect(db.answers[0].content_status).toBe("not_scored");
+  });
+
+  it("caps the overall score of an off-topic answer at its content score", async () => {
+    llm.mockResolvedValue({ star: 10, relevance: 5, clarity: 40, strength: "You spoke calmly.", improvement: "Answer the question asked." });
+    const report = await (await post({ session_id: SESSION })).json();
+    expect(report.dimensionScores).toContainEqual({ id: "content", score: 18.3 });
+    expect(report.overallScore).toBe(18.3);
+    expect(report.feedback).toContainEqual(expect.objectContaining({ dimension: "relevance" }));
+    expect(db.answers[0].scores).toMatchObject({ content_parts: { star: 10, relevance: 5, clarity: 40 } });
+  });
+
+  it("keeps the cap on later rebuilds that reuse the saved content", async () => {
+    llm.mockResolvedValue({ star: 10, relevance: 5, clarity: 40, strength: "You spoke calmly.", improvement: "Answer the question asked." });
+    await post({ session_id: SESSION });
+    const rebuilt = await (await post({ session_id: SESSION })).json();
+    expect(llm).toHaveBeenCalledTimes(1);
+    expect(rebuilt.overallScore).toBe(18.3);
+  });
+
+  it("flags inappropriate words at their moment and caps clarity", async () => {
+    db.answers[0].speech_metrics = {
+      ...speech,
+      words: [...words, { text: "shit,", startMs: 2000, endMs: 2200, language: "en" }],
+      transcript: "I built the payments API shit",
+    };
+    const report = await (await post({ session_id: SESSION })).json();
+    expect(report.feedback).toContainEqual(expect.objectContaining({ dimension: "word_choice", atMs: 2000 }));
+    expect(report.dimensionScores).toContainEqual({ id: "content", score: 66.7 });
+  });
+
+  it("stops calling the LLM for an answer after the attempt limit", async () => {
+    llm.mockRejectedValue(new Error("down"));
+    for (let i = 0; i < 5; i++) await post({ session_id: SESSION });
+    expect(llm).toHaveBeenCalledTimes(3);
+    expect(db.answers[0].content_status).toBe("not_scored");
+    expect(db.answers[0].scores).toMatchObject({ content_attempts: 3 });
+  });
+
+  it("scores every answer's content at the same time", async () => {
+    db.answers[1] = { ...db.answers[0], id: "a1", session_question_id: "q1" };
+    let running = 0;
+    let peak = 0;
+    llm.mockImplementation(async () => {
+      peak = Math.max(peak, ++running);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      running--;
+      return { star: 60, relevance: 90, clarity: 90, strength: "Clear result.", improvement: "Describe the situation first." };
+    });
+    await post({ session_id: SESSION });
+    expect(peak).toBe(2);
+  });
+
   it("refuses a session that is not finished", async () => {
     db.practice_sessions[0].status = "in_progress";
     expect((await post({ session_id: SESSION })).status).toBe(409);
@@ -189,7 +245,7 @@ describe("GET /api/reports", () => {
     const response = await get(SESSION);
     expect(response.status).toBe(200);
     const body = await response.json();
-    expect(body).toMatchObject({ sessionId: SESSION, rubricVersion: "0.2.0", contentStatus: "scored" });
+    expect(body).toMatchObject({ sessionId: SESSION, rubricVersion: "0.3.0", contentStatus: "scored" });
     expect(body.answers).toEqual([
       expect.objectContaining({ answerIndex: 0, question: "Tell me about yourself", status: "analyzed", transcript: "I built the payments API" }),
       expect.objectContaining({ answerIndex: 1, status: "failed", transcript: null }),

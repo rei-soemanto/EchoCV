@@ -149,7 +149,7 @@ describe("retention rules", () => {
 
 describe("GET /api/account/export", () => {
   it("downloads only the signed-in user's data as a JSON file", async () => {
-    const response = await exportData();
+    const response = await exportData(new Request("http://app.test/api/account/export?format=json"));
     expect(response.status).toBe(200);
     expect(response.headers.get("content-disposition")).toMatch(/^attachment; filename="echocv-data-\d{4}-\d{2}-\d{2}\.json"$/);
     expect(response.headers.get("cache-control")).toBe("no-store");
@@ -160,9 +160,19 @@ describe("GET /api/account/export", () => {
     expect(JSON.stringify(body)).not.toContain(BOB);
   });
 
+  it("downloads a readable PDF by default", async () => {
+    const response = await exportData(new Request("http://app.test/api/account/export"));
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toBe("application/pdf");
+    expect(response.headers.get("content-disposition")).toMatch(/^attachment; filename="echocv-data-\d{4}-\d{2}-\d{2}\.pdf"$/);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    expect(new TextDecoder().decode(bytes.slice(0, 5))).toBe("%PDF-");
+  });
+
   it("rejects a signed-out visitor", async () => {
     user = null;
-    expect((await exportData()).status).toBe(401);
+    expect((await exportData(new Request("http://app.test/api/account/export"))).status).toBe(401);
   });
 });
 

@@ -1,4 +1,5 @@
 import rubric from "@echocv/shared/rubric.json";
+import speechSettings from "@echocv/shared/speech.json";
 
 import type { Language } from "@/lib/db/sessions";
 import type { SpeechMetrics } from "@/lib/db/speech";
@@ -14,6 +15,7 @@ export type ReportView = Report & {
     speechMetrics: SpeechMetrics | null;
     visualMetrics: VisualMetrics | null;
     scores: { content?: number; content_feedback?: { strength: string; improvement: string } | null } | null;
+    contentStatus?: string | null;
   }[];
 };
 
@@ -142,4 +144,57 @@ export function strongest(report: Pick<ReportView, "dimensionScores" | "answers"
     .filter((d) => (WEIGHTS.get(d.id) ?? 0) > 0)
     .sort((a, b) => b.score - a.score)[0];
   return best && !focusAreas(report).some((area) => area.id === best.id) ? best : null;
+}
+
+export function hasPendingContent(report: Pick<ReportView, "answers">): boolean {
+  return report.answers.some((a) => a.status === "analyzed" && a.contentStatus === "pending");
+}
+
+export type FastestWindow = { startMs: number; endMs: number; wordsPerMinute: number; text: string };
+
+export function fastestWindow(
+  speech: Pick<SpeechMetrics, "words" | "fillers" | "pauses" | "durationMs">,
+  windowMs = speechSettings.fastestWindowSeconds * 1000,
+): FastestWindow | null {
+  if (speech.durationMs < windowMs) return null;
+  const lexical = new Set(speech.fillers.filter((f) => f.kind === "lexical").map((f) => f.startMs));
+  const words = speech.words.filter((w) => !lexical.has(w.startMs));
+  let best: FastestWindow | null = null;
+  for (const first of words) {
+    const startMs = Math.min(first.startMs, speech.durationMs - windowMs);
+    const endMs = startMs + windowMs;
+    const inside = words.filter((w) => w.startMs >= startMs && w.startMs < endMs);
+    const silentMs = speech.pauses.reduce(
+      (sum, p) => sum + Math.max(0, Math.min(p.endMs, endMs) - Math.max(p.startMs, startMs)),
+      0,
+    );
+    const speakingMs = windowMs - silentMs;
+    if (speakingMs <= 0 || !inside.length) continue;
+    const wordsPerMinute = Math.round((inside.length * 60_000) / speakingMs);
+    if (!best || wordsPerMinute > best.wordsPerMinute) {
+      best = { startMs, endMs, wordsPerMinute, text: inside.map((w) => w.text.trim()).join(" ") };
+    }
+  }
+  return best;
+}
+
+export function reportEmailHref(
+  report: Pick<ReportView, "overallScore" | "dimensionScores" | "answers">,
+  title: string,
+  url: string,
+  labels: Record<string, string>,
+): string {
+  const lines = [
+    `Laporan latihan EchoCV: ${title}`,
+    "",
+    `Skor latihan: ${report.overallScore} dari 100`,
+    ...report.dimensionScores.map((d) => `- ${labels[d.id] ?? d.id}: ${d.score}`),
+    "",
+    "Fokus latihan berikutnya:",
+    ...focusAreas(report).map((area, i) => `${i + 1}. ${labels[area.id] ?? area.id}: ${area.nextStep}`),
+    "",
+    "Skor ini adalah latihan berbasis AI, bukan prediksi hasil wawancara kerja.",
+    `Laporan lengkap (perlu masuk ke akun EchoCV): ${url}`,
+  ];
+  return `mailto:?subject=${encodeURIComponent(`Laporan latihan EchoCV: ${title}`)}&body=${encodeURIComponent(lines.join("\n"))}`;
 }

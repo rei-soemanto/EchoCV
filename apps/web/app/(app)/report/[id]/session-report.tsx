@@ -1,6 +1,7 @@
 "use client";
 
 import rubric from "@echocv/shared/rubric.json";
+import sessionSettings from "@echocv/shared/session.json";
 import thresholds from "@echocv/shared/thresholds.json";
 import Image from "next/image";
 import Link from "next/link";
@@ -12,9 +13,12 @@ import { estimate, ProgressBar, useElapsed } from "@/components/ui/progress-bar"
 import { buttonVariants } from "@/components/ui/button";
 import {
   decimal,
+  fastestWindow,
   feedbackFor,
   focusAreas,
+  hasPendingContent,
   loadReport,
+  reportEmailHref,
   sessionStats,
   strongest,
   timecode,
@@ -23,7 +27,11 @@ import {
   type ReportView,
 } from "@/lib/report/view";
 
-const LABELS: Record<string, string> = Object.fromEntries(rubric.dimensions.map((d) => [d.id, d.label.id]));
+const LABELS: Record<string, string> = {
+  ...Object.fromEntries(rubric.dimensions.map((d) => [d.id, d.label.id])),
+  word_choice: "Pilihan kata",
+  relevance: "Relevansi",
+};
 
 function Stat({ label, value, unit }: { label: string; value: string; unit: string }) {
   return (
@@ -65,6 +73,8 @@ function Answer({ report, answer }: { report: ReportView; answer: ReportView["an
   const notes = feedbackFor(report, answer.answerIndex);
   const timed = notes.filter((f) => f.atMs !== undefined);
   const content = answer.scores?.content_feedback;
+  const fastest = fastestWindow(speech);
+  const paceHigh = thresholds.pace[speech.language].wordsPerMinute.high;
 
   return (
     <div className="flex flex-col gap-4 border-t border-border-default pt-4">
@@ -76,6 +86,24 @@ function Answer({ report, answer }: { report: ReportView; answer: ReportView["an
         issues={timed.map((f) => Math.min(f.atMs! / duration, 1))}
         scale={[0, 0.25, 0.5, 0.75, 1].map((x) => timecode(x * duration))}
       />
+      {fastest && (
+        <div className="flex flex-col gap-1 border-l-2 border-border-strong pl-4">
+          <p className="text-body-sm flex flex-wrap items-center gap-2">
+            <span className="font-semibold">Bagian tercepat ({Math.round((fastest.endMs - fastest.startMs) / 1000)} detik):</span>
+            <span className="font-mono text-[13px]">
+              {timecode(fastest.startMs)}–{timecode(fastest.endMs)}
+            </span>
+            <span>{fastest.wordsPerMinute} kata per menit</span>
+            {fastest.wordsPerMinute > paceHigh && <Badge tone="warning">Terlalu cepat</Badge>}
+          </p>
+          <p className="text-body-sm text-ink-secondary">
+            {fastest.wordsPerMinute > paceHigh
+              ? `Di bagian ini Anda bicara di atas ${Math.round(paceHigh)} kata per menit. Ambil napas di akhir kalimat agar tempo turun.`
+              : "Tempo bagian tercepat ini masih dalam batas yang nyaman."}{" "}
+            &ldquo;{fastest.text}&rdquo;
+          </p>
+        </div>
+      )}
       {notes.filter((f) => f.dimension !== "content").length > 0 ? (
         <div className="grid gap-x-10 md:grid-cols-2 xl:grid-cols-3">
           {notes
@@ -111,6 +139,13 @@ function Answer({ report, answer }: { report: ReportView; answer: ReportView["an
           </p>
         ))}
       </div>
+      {answer.contentStatus === "not_scored" && (
+        <p className="text-body-sm text-ink-secondary">
+          {speech.words.length < 3
+            ? "Jawaban ini terlalu singkat, jadi isi jawaban diberi skor 0."
+            : "Isi jawaban ini belum bisa dinilai setelah beberapa kali percobaan. Skor penyampaian tetap dihitung."}
+        </p>
+      )}
       {content && (
         <div className="grid gap-x-10 gap-y-4 md:grid-cols-2">
           <div className="flex flex-col gap-2">
@@ -159,16 +194,27 @@ export function SessionReport({
     setAttempt({ rebuild });
   };
 
+  const emailHref =
+    result?.ok && typeof window !== "undefined"
+      ? reportEmailHref(result.report, title, window.location.href, LABELS)
+      : null;
   const header = (
     <header className="flex flex-wrap items-start justify-between gap-6">
       <div className="flex flex-col gap-2">
         <h1 className="text-h1">{title}</h1>
         <p className="text-body text-ink-secondary">{subtitle}</p>
       </div>
-      <Link href="/practice" className={buttonVariants()}>
-        <Image src="/icons/arrow-right.svg" alt="" width={20} height={20} />
-        Latihan lagi
-      </Link>
+      <div className="flex flex-wrap items-center gap-4">
+        {emailHref && (
+          <a href={emailHref} className={buttonVariants({ variant: "outline" })}>
+            Email laporan
+          </a>
+        )}
+        <Link href="/practice" className={buttonVariants()}>
+          <Image src="/icons/arrow-right.svg" alt="" width={20} height={20} />
+          Latihan lagi
+        </Link>
+      </div>
     </header>
   );
 
@@ -226,7 +272,7 @@ export function SessionReport({
           <Stat label="Jeda panjang" value={String(stats.longPauses)} unit="lebih dari 2 detik" />
           <Stat label="Isi jawaban" value={content ? String(content.score) : "–"} unit="dari 100" />
         </div>
-        {report.contentStatus === "pending" && (
+        {hasPendingContent(report) && (
           <div className="flex flex-col items-start gap-2 rounded-lg border border-border-default bg-surface-card p-4">
             <div className="flex flex-wrap items-center gap-3">
               <Badge tone="warning" className="shrink whitespace-normal">
@@ -237,7 +283,7 @@ export function SessionReport({
               </button>
             </div>
             <p className="text-caption text-ink-secondary">
-              Tombol ini hanya muncul ketika evaluasi AI sempat tertunda atau mengalami batas waktu, dan otomatis hilang setelah seluruh jawaban selesai dinilai.
+              Tombol ini hanya muncul ketika evaluasi AI sempat tertunda atau mengalami batas waktu, dan otomatis hilang setelah seluruh jawaban selesai dinilai. Setiap jawaban dinilai paling banyak {sessionSettings.maxContentAttempts} kali.
             </p>
           </div>
         )}

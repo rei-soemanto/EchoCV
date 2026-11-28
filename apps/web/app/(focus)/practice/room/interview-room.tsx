@@ -32,6 +32,7 @@ type Phase =
   | "recording"
   | "sending"
   | "skipping"
+  | "review"
   | "retry"
   | "rerecord"
   | "finishing"
@@ -45,10 +46,14 @@ export function InterviewRoom({
   sessionId,
   questions,
   startAt,
+  initialHandled,
+  initialSkipped,
 }: {
   sessionId: string;
   questions: Question[];
   startAt: number;
+  initialHandled: number[];
+  initialSkipped: number[];
 }) {
   const router = useRouter();
   const { videoRef, stream, status, hasCamera, hasMic, level } = useMediaCapture();
@@ -60,6 +65,8 @@ export function InterviewRoom({
   const [hints, setHints] = useState<string[]>([]);
   const [message, setMessage] = useState<string | null>(null);
   const [restarted, setRestarted] = useState<Set<number>>(new Set());
+  const [handled, setHandled] = useState<Set<number>>(() => new Set(initialHandled));
+  const [skipped, setSkipped] = useState<Set<number>>(() => new Set(initialSkipped));
   const [notices, setNotices] = useState<{ face: boolean; posture: boolean } | null>(null);
 
   const models = useRef<{ face: FaceModel | null; posture: PostureModels | null } | null>(null);
@@ -167,16 +174,42 @@ export function InterviewRoom({
     go("finish_failed");
   }, [go, router, sessionId]);
 
-  const nextQuestion = useCallback(() => {
-    pending.current = null;
-    setMessage(null);
-    setIndex(index + 1);
-    if (index + 1 < questions.length) go("prep");
-    else void finish();
-  }, [finish, go, index, questions.length]);
+  const nextQuestion = useCallback(
+    (outcome: "answered" | "skipped") => {
+      pending.current = null;
+      setMessage(null);
+      const nowHandled = new Set(handled).add(index);
+      const nowSkipped = new Set(skipped);
+      if (outcome === "skipped") nowSkipped.add(index);
+      else nowSkipped.delete(index);
+      setHandled(nowHandled);
+      setSkipped(nowSkipped);
+      const next = questions.findIndex((_, i) => i > index && !nowHandled.has(i));
+      if (next !== -1) {
+        setIndex(next);
+        go("prep");
+      } else if (nowSkipped.size) {
+        setIndex(questions.length);
+        go("review");
+      } else {
+        setIndex(questions.length);
+        void finish();
+      }
+    },
+    [finish, go, handled, index, questions, skipped],
+  );
+
+  const revisit = useCallback(
+    (i: number) => {
+      setMessage(null);
+      setIndex(i);
+      go("prep");
+    },
+    [go],
+  );
 
   const handle = useCallback((result: SubmitResult) => {
-    if (result.ok) return nextQuestion();
+    if (result.ok) return nextQuestion("answered");
     if (pending.current) pending.current.ticket = result.ticket;
     setMessage(result.message);
     go(result.next);
@@ -225,7 +258,7 @@ export function InterviewRoom({
       setMessage("Pertanyaan belum bisa dilewati. Periksa koneksi internet, lalu coba lagi.");
       return go(from);
     }
-    nextQuestion();
+    nextQuestion("skipped");
   }, [endTake, go, nextQuestion, phase, question]);
 
   const restart = useCallback(async () => {
@@ -237,10 +270,10 @@ export function InterviewRoom({
   const ready = status === "ready" && hasCamera && hasMic && notices !== null && baseline !== undefined;
   useEffect(() => {
     if (phase !== "loading" || !ready) return;
+    const first = index < questions.length ? (isGuideSeen() ? "prep" : "guide") : skipped.size ? "review" : null;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- starts the timed flow once devices are ready
-    if (index >= questions.length) void finish();
-    else go(isGuideSeen() ? "prep" : "guide");
-  }, [finish, go, index, phase, questions.length, ready]);
+    if (first) go(first); else void finish();
+  }, [finish, go, index, phase, questions.length, ready, skipped.size]);
 
   useEffect(() => {
     if (phase !== "prep" && phase !== "recording") return;
@@ -304,6 +337,7 @@ export function InterviewRoom({
   const shown = Math.min(index + 1, total);
   const busy = phase === "sending" || phase === "finishing";
   const guide = phase === "guide";
+  const review = phase === "review";
 
   return (
     <div className="flex min-h-full flex-1 flex-col">
@@ -337,11 +371,45 @@ export function InterviewRoom({
 
       <div className="flex flex-1 flex-col-reverse gap-10 px-4 pt-10 pb-12 md:px-16 md:pt-16 lg:flex-row lg:gap-16">
         <section aria-labelledby="question" className="flex min-w-0 flex-1 flex-col gap-6">
-          <p className="text-label text-ink-secondary">{guide ? "Sebelum mulai" : `Pertanyaan ${shown}`}</p>
+          <p className="text-label text-ink-secondary">
+            {guide ? "Sebelum mulai" : review ? "Hampir selesai" : `Pertanyaan ${shown}`}
+          </p>
           <h1 id="question" className="text-h1">
-            {guide ? "Cara kerja ruang wawancara" : (question?.question_text ?? "Semua pertanyaan sudah dijawab.")}
+            {guide
+              ? "Cara kerja ruang wawancara"
+              : review
+                ? "Ada pertanyaan yang Anda lewati"
+                : (question?.question_text ?? "Semua pertanyaan sudah dijawab.")}
           </h1>
-          {guide ? (
+          {review ? (
+            <div className="flex flex-col gap-4">
+              <p className="text-body text-ink-secondary">
+                Jawab sekarang jika sudah siap, atau selesaikan sesi. Pertanyaan yang dilewati tidak dinilai.
+              </p>
+              <ul className="flex flex-col">
+                {[...skipped]
+                  .sort((a, b) => a - b)
+                  .map((i) => (
+                    <li
+                      key={i}
+                      className="flex flex-wrap items-center justify-between gap-4 border-b border-border-default py-3"
+                    >
+                      <span className="text-body min-w-0 flex-1">
+                        <span className="text-ink-secondary">Pertanyaan {i + 1}: </span>
+                        {questions[i].question_text}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => revisit(i)}
+                        className={buttonVariants({ variant: "outline" })}
+                      >
+                        Jawab sekarang
+                      </button>
+                    </li>
+                  ))}
+              </ul>
+            </div>
+          ) : guide ? (
             <ol className="text-body flex list-decimal flex-col gap-3 pl-6 text-ink-secondary">
               <li>
                 Anda punya {sessionSettings.prepSeconds} detik untuk bersiap, lalu perekaman mulai sendiri. Tekan{" "}
@@ -353,7 +421,7 @@ export function InterviewRoom({
               </li>
               <li>
                 <strong>Ulangi jawaban</strong> bisa dipakai sekali per pertanyaan. <strong>Lewati pertanyaan</strong>{" "}
-                melanjutkan tanpa jawaban.
+                melanjutkan tanpa jawaban; Anda bisa kembali menjawabnya sebelum sesi selesai.
               </li>
               <li>Video dianalisis di perangkat ini. Hanya suara dan angka hasil analisis yang dikirim.</li>
             </ol>
@@ -458,6 +526,12 @@ export function InterviewRoom({
         {phase === "rerecord" && (
           <button type="button" onClick={startTake} className={buttonVariants()}>
             Rekam ulang
+          </button>
+        )}
+        {review && (
+          <button type="button" onClick={finish} className={buttonVariants()}>
+            <Image src="/icons/arrow-right.svg" alt="" width={20} height={20} />
+            Selesaikan sesi
           </button>
         )}
         {phase === "finish_failed" && (

@@ -13,6 +13,7 @@
   },
   "pauseMinMs": 500,
   "longPauseMs": 2000,
+  "fastestWindowSeconds": 15,
   "lexicalFillerGapMs": 300,
   "languageSwitchMarginZipf": 0.25,
   "whisperBeamSize": 5,

@@ -1,4 +1,5 @@
 import { parseProfileRequest } from "@/lib/db/profile";
+import { isLocale } from "@/lib/i18n/locale";
 import { createClient } from "@/lib/supabase/server";
 
 const PROFILE_COLUMNS = "full_name, date_of_birth, status, job_field, preferred_language";
@@ -49,4 +50,25 @@ export async function POST(request: Request) {
   }
 
   return Response.json(parsed.value, { status: 201 });
+}
+
+export async function PATCH(request: Request) {
+  const body = (await request.json().catch(() => null)) as { preferred_language?: unknown } | null;
+  if (!isLocale(body?.preferred_language)) {
+    return Response.json({ error: "preferred_language must be id or en." }, { status: 400 });
+  }
+
+  const supabase = await createClient();
+  const { data: auth } = await supabase.auth.getUser();
+  if (!auth.user) return Response.json({ error: "Sign in first." }, { status: 401 });
+
+  const { data, error } = await supabase
+    .from("profiles")
+    .update({ preferred_language: body.preferred_language, updated_at: new Date().toISOString() })
+    .eq("id", auth.user.id)
+    .select("preferred_language")
+    .maybeSingle();
+  if (error) return Response.json({ error: "Could not save the language." }, { status: 500 });
+  if (!data) return Response.json({ error: "No profile yet." }, { status: 404 });
+  return Response.json(data);
 }

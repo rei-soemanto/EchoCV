@@ -51,36 +51,120 @@ export function wrapText(text: string, font: PDFFont, size: number, width: numbe
   return lines.length ? lines : [""];
 }
 
-const yesNo = (value: unknown) => (value ? "Ya" : "Tidak");
 const text = (value: unknown) => (value === null || value === undefined || value === "" ? "-" : String(value));
 const date = (value: unknown) => (typeof value === "string" ? value.slice(0, 10) : "-");
 
-const LEVELS: Record<string, string> = {
-  internship: "Magang",
-  fresh_graduate: "Lulusan baru",
-  junior: "Junior",
-  mid_level: "Menengah",
-};
 const LANGUAGES: Record<string, string> = { id: "Bahasa Indonesia", en: "English" };
-const MODES: Record<string, string> = { live: "Live", upload: "Unggah" };
-const STATUSES: Record<string, string> = {
-  in_progress: "Berlangsung",
-  finished: "Selesai",
-  cancelled: "Dibatalkan",
-  analyzed: "Dianalisis",
-  skipped: "Dilewati",
-  failed: "Gagal",
-  pending: "Menunggu",
-};
-const SCORE_LABELS: Record<string, string> = {
-  eye_contact: "Kontak mata",
-  smile: "Senyum",
-  posture: "Postur",
-  fillers: "Kata pengisi",
-  pace: "Kecepatan bicara",
-  pauses: "Jeda",
-  voice: "Suara",
-  content: "Isi jawaban",
+
+const COPY = {
+  id: {
+    yes: "Ya",
+    no: "Tidak",
+    title: "Salinan data EchoCV",
+    intro: (on: string) =>
+      `Diekspor pada ${on}. Salinan ini berisi data akun, persetujuan, sesi latihan, transkrip dan skor Anda (UU PDP No. 27/2022).`,
+    account: "Akun",
+    created: "Dibuat",
+    profile: "Profil",
+    name: "Nama",
+    birth: "Tanggal lahir",
+    status: "Status",
+    field: "Bidang kerja",
+    language: "Bahasa pilihan",
+    noProfile: "Belum ada profil.",
+    consents: "Persetujuan",
+    analysis: "Analisis latihan",
+    training: "Rekaman dipakai untuk melatih model",
+    hr: "Dibagikan ke penilai HR",
+    noConsents: "Belum ada persetujuan.",
+    sessions: (n: number) => `Sesi latihan (${n})`,
+    noSessions: "Belum ada sesi latihan.",
+    details: "Tingkat, bahasa, mode",
+    score: "Skor latihan",
+    outOf: (score: unknown) => `${score} dari 100`,
+    question: (n: number, q: string) => `Pertanyaan ${n}: ${q}`,
+    answerStatus: "Status jawaban",
+    unanswered: "Belum dijawab",
+    scores: "Skor",
+    transcript: "Transkrip",
+    notes: "Catatan",
+    note: "Rekaman suara dan video adalah berkas di penyimpanan pribadi dan tidak disertakan. Video unggahan selalu dihapus setelah dianalisis. Skor adalah umpan balik latihan, bukan prediksi hasil wawancara kerja.",
+    levels: { internship: "Magang", fresh_graduate: "Lulusan baru", junior: "Junior", mid_level: "Menengah" } as Record<string, string>,
+    modes: { live: "Live", upload: "Unggah" } as Record<string, string>,
+    statuses: {
+      in_progress: "Berlangsung",
+      finished: "Selesai",
+      cancelled: "Dibatalkan",
+      analyzed: "Dianalisis",
+      skipped: "Dilewati",
+      failed: "Gagal",
+      pending: "Menunggu",
+    } as Record<string, string>,
+    scoreLabels: {
+      eye_contact: "Kontak mata",
+      smile: "Senyum",
+      posture: "Postur",
+      fillers: "Kata pengisi",
+      pace: "Kecepatan bicara",
+      pauses: "Jeda",
+      voice: "Suara",
+      content: "Isi jawaban",
+    } as Record<string, string>,
+  },
+  en: {
+    yes: "Yes",
+    no: "No",
+    title: "Your EchoCV data",
+    intro: (on: string) =>
+      `Exported on ${on}. This copy holds your account, consents, practice sessions, transcripts and scores (UU PDP No. 27/2022).`,
+    account: "Account",
+    created: "Created",
+    profile: "Profile",
+    name: "Name",
+    birth: "Date of birth",
+    status: "Status",
+    field: "Field",
+    language: "Preferred language",
+    noProfile: "No profile yet.",
+    consents: "Consents",
+    analysis: "Practice analysis",
+    training: "Recordings used to train models",
+    hr: "Shared with HR raters",
+    noConsents: "No consents yet.",
+    sessions: (n: number) => `Practice sessions (${n})`,
+    noSessions: "No practice sessions yet.",
+    details: "Level, language, mode",
+    score: "Practice score",
+    outOf: (score: unknown) => `${score} out of 100`,
+    question: (n: number, q: string) => `Question ${n}: ${q}`,
+    answerStatus: "Answer status",
+    unanswered: "Not answered",
+    scores: "Scores",
+    transcript: "Transcript",
+    notes: "Notes",
+    note: "Voice and video recordings are files in private storage and are not included. Uploaded videos are always deleted after analysis. Scores are practice feedback, not a prediction of a job interview result.",
+    levels: { internship: "Internship", fresh_graduate: "Fresh graduate", junior: "Junior", mid_level: "Mid level" } as Record<string, string>,
+    modes: { live: "Live", upload: "Upload" } as Record<string, string>,
+    statuses: {
+      in_progress: "In progress",
+      finished: "Finished",
+      cancelled: "Cancelled",
+      analyzed: "Analysed",
+      skipped: "Skipped",
+      failed: "Failed",
+      pending: "Pending",
+    } as Record<string, string>,
+    scoreLabels: {
+      eye_contact: "Eye contact",
+      smile: "Smile",
+      posture: "Posture",
+      fillers: "Filler words",
+      pace: "Speaking pace",
+      pauses: "Pauses",
+      voice: "Voice",
+      content: "Answer content",
+    } as Record<string, string>,
+  },
 };
 
 class Writer {
@@ -124,67 +208,69 @@ class Writer {
   }
 }
 
-export async function accountExportPdf(data: AccountExport): Promise<Uint8Array> {
+export async function accountExportPdf(data: AccountExport, locale: "id" | "en" = "id"): Promise<Uint8Array> {
+  const t = COPY[locale];
+  const yesNo = (value: unknown) => (value ? t.yes : t.no);
   const doc = await PDFDocument.create();
-  doc.setTitle("Salinan data EchoCV");
+  doc.setTitle(t.title);
   doc.setCreator("EchoCV");
   const w = new Writer(doc, await doc.embedFont(StandardFonts.Helvetica), await doc.embedFont(StandardFonts.HelveticaBold));
 
-  w.write("Salinan data EchoCV", { size: SIZE.title, bold: true });
-  w.write(`Diekspor pada ${date(data.exportedAt)}. Salinan ini berisi data akun, persetujuan, sesi latihan, transkrip dan skor Anda (UU PDP No. 27/2022).`, { gap: 4 });
+  w.write(t.title, { size: SIZE.title, bold: true });
+  w.write(t.intro(date(data.exportedAt)), { gap: 4 });
 
-  w.heading("Akun");
+  w.heading(t.account);
   w.field("Email", text(data.account.email));
-  w.field("Dibuat", date(data.account.createdAt));
+  w.field(t.created, date(data.account.createdAt));
 
-  w.heading("Profil");
+  w.heading(t.profile);
   if (data.profile) {
-    w.field("Nama", text(data.profile.full_name));
-    w.field("Tanggal lahir", text(data.profile.date_of_birth));
-    w.field("Status", text(data.profile.status));
-    w.field("Bidang kerja", text(data.profile.job_field));
-    w.field("Bahasa pilihan", LANGUAGES[text(data.profile.preferred_language)] ?? text(data.profile.preferred_language));
-  } else w.write("Belum ada profil.");
+    w.field(t.name, text(data.profile.full_name));
+    w.field(t.birth, text(data.profile.date_of_birth));
+    w.field(t.status, text(data.profile.status));
+    w.field(t.field, text(data.profile.job_field));
+    w.field(t.language, LANGUAGES[text(data.profile.preferred_language)] ?? text(data.profile.preferred_language));
+  } else w.write(t.noProfile);
 
-  w.heading("Persetujuan");
+  w.heading(t.consents);
   if (data.consents) {
-    w.field("Analisis latihan", yesNo(data.consents.analysis));
-    w.field("Rekaman dipakai untuk melatih model", yesNo(data.consents.model_training));
-    w.field("Dibagikan ke penilai HR", yesNo(data.consents.hr_rater_sharing));
-  } else w.write("Belum ada persetujuan.");
+    w.field(t.analysis, yesNo(data.consents.analysis));
+    w.field(t.training, yesNo(data.consents.model_training));
+    w.field(t.hr, yesNo(data.consents.hr_rater_sharing));
+  } else w.write(t.noConsents);
 
   const sessions = [...data.sessions].sort((a, b) => text(b.created_at).localeCompare(text(a.created_at)));
-  w.heading(`Sesi latihan (${sessions.length})`);
-  if (!sessions.length) w.write("Belum ada sesi latihan.");
+  w.heading(t.sessions(sessions.length));
+  if (!sessions.length) w.write(t.noSessions);
   for (const [n, session] of sessions.entries()) {
     const report = data.reports.find((r) => r.session_id === session.id);
     w.write(`${n + 1}. ${text(session.role)}, ${date(session.created_at)}`, { bold: true, gap: 10 });
     w.field(
-      "Tingkat, bahasa, mode",
-      `${LEVELS[text(session.level)] ?? text(session.level)}, ${LANGUAGES[text(session.language)] ?? text(session.language)}, ${MODES[text(session.mode)] ?? text(session.mode)}`,
+      t.details,
+      `${t.levels[text(session.level)] ?? text(session.level)}, ${LANGUAGES[text(session.language)] ?? text(session.language)}, ${t.modes[text(session.mode)] ?? text(session.mode)}`,
       12,
     );
-    w.field("Status", STATUSES[text(session.status)] ?? text(session.status), 12);
-    w.field("Skor latihan", report?.overall_score === null || report?.overall_score === undefined ? "-" : `${report.overall_score} dari 100`, 12);
+    w.field(t.status, t.statuses[text(session.status)] ?? text(session.status), 12);
+    w.field(t.score, report?.overall_score === null || report?.overall_score === undefined ? "-" : t.outOf(report.overall_score), 12);
 
     const questions = data.questions
       .filter((q) => q.session_id === session.id)
       .sort((a, b) => Number(a.position) - Number(b.position));
     for (const question of questions) {
       const answer = data.answers.find((a) => a.session_question_id === question.id);
-      w.write(`Pertanyaan ${Number(question.position) + 1}: ${text(question.question_text)}`, { indent: 12, gap: 6, bold: true });
-      w.field("Status jawaban", answer ? (STATUSES[text(answer.status)] ?? text(answer.status)) : "Belum dijawab", 24);
+      w.write(t.question(Number(question.position) + 1, text(question.question_text)), { indent: 12, gap: 6, bold: true });
+      w.field(t.answerStatus, answer ? (t.statuses[text(answer.status)] ?? text(answer.status)) : t.unanswered, 24);
       const scores = (answer?.scores ?? {}) as Record<string, unknown>;
-      const scored = Object.entries(SCORE_LABELS)
+      const scored = Object.entries(t.scoreLabels)
         .filter(([id]) => typeof scores[id] === "number")
         .map(([id, label]) => `${label} ${scores[id]}`);
-      if (scored.length) w.field("Skor", scored.join(", "), 24);
+      if (scored.length) w.field(t.scores, scored.join(", "), 24);
       const transcript = answer?.transcript ?? (answer?.speech_metrics as { transcript?: string } | null)?.transcript;
-      if (transcript) w.field("Transkrip", text(transcript), 24);
+      if (transcript) w.field(t.transcript, text(transcript), 24);
     }
   }
 
-  w.heading("Catatan");
-  w.write("Rekaman suara dan video adalah berkas di penyimpanan pribadi dan tidak disertakan. Video unggahan selalu dihapus setelah dianalisis. Skor adalah umpan balik latihan, bukan prediksi hasil wawancara kerja.");
+  w.heading(t.notes);
+  w.write(t.note);
   return doc.save();
 }

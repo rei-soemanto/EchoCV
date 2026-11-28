@@ -6,20 +6,29 @@ import { TopBar } from "@/components/top-bar";
 import { buttonVariants } from "@/components/ui/button";
 import { openSession } from "@/lib/db/open-session";
 import { isUuid } from "@/lib/db/uploads";
+import { getLocale } from "@/lib/i18n/server";
 import { createClient } from "@/lib/supabase/server";
 
 import { InterviewRoom } from "./interview-room";
 
-export const metadata = { title: "Ruang wawancara · EchoCV" };
+const COPY = {
+  id: { title: "Ruang wawancara", blocked: "Sesi tidak bisa dibuka", newSession: "Atur sesi baru" },
+  en: { title: "Interview room", blocked: "This session cannot be opened", newSession: "Set up a new session" },
+};
 
-function Unavailable({ description }: { description: string }) {
+export async function generateMetadata() {
+  return { title: `${COPY[await getLocale()].title} · EchoCV` };
+}
+
+async function Unavailable({ description }: { description: string }) {
+  const t = COPY[await getLocale()];
   return (
     <>
-      <TopBar note="Ruang wawancara" />
+      <TopBar note={t.title} language="profile" />
       <main className="px-4 pt-8 pb-16 md:px-12 md:pt-12">
-        <PlaceholderPage title="Sesi tidak bisa dibuka" description={description}>
+        <PlaceholderPage title={t.blocked} description={description}>
           <Link href="/practice" className={buttonVariants({ className: "w-fit" })}>
-            Atur sesi baru
+            {t.newSession}
           </Link>
         </PlaceholderPage>
       </main>
@@ -31,7 +40,7 @@ export default async function InterviewRoomPage(props: PageProps<"/practice/room
   const { session: id } = await props.searchParams;
   if (!isUuid(id)) redirect("/practice");
 
-  const opened = await openSession(await createClient(), id, "live");
+  const opened = await openSession(await createClient(), id, "live", await getLocale());
   if ("problem" in opened) return <Unavailable description={opened.problem!} />;
   const { questions, answers } = opened;
 

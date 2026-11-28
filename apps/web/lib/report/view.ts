@@ -6,6 +6,7 @@ import type { SpeechMetrics } from "@/lib/db/speech";
 import type { VisualMetrics } from "@/lib/db/uploads";
 import { fillerText, type FeedbackItem, type Report } from "@/lib/scoring/report";
 import { findBand, type Band } from "@/lib/scoring/score";
+import type { Locale } from "@/lib/i18n/locale";
 
 export type ReportView = Report & {
   answers: {
@@ -21,20 +22,39 @@ export type ReportView = Report & {
 
 export type LoadResult = { ok: true; report: ReportView } | { ok: false; status: number | null; message: string };
 
-const OFFLINE = { ok: false as const, status: null, message: "Periksa koneksi internet, lalu coba lagi." };
-
-const ERRORS: Record<number, string> = {
-  401: "Masuk dulu untuk membuka laporan ini.",
-  404: "Sesi ini tidak ditemukan.",
-  409: "Belum ada jawaban yang selesai dianalisis di sesi ini.",
-  422: "Data sesi ini belum cukup untuk dinilai.",
+const LOAD_COPY = {
+  id: {
+    offline: "Periksa koneksi internet, lalu coba lagi.",
+    errors: {
+      401: "Masuk dulu untuk membuka laporan ini.",
+      404: "Sesi ini tidak ditemukan.",
+      409: "Belum ada jawaban yang selesai dianalisis di sesi ini.",
+      422: "Data sesi ini belum cukup untuk dinilai.",
+    } as Record<number, string>,
+    fallback: "Laporan belum bisa dimuat. Coba lagi sebentar lagi.",
+  },
+  en: {
+    offline: "Check your internet connection, then try again.",
+    errors: {
+      401: "Sign in first to open this report.",
+      404: "This session was not found.",
+      409: "No answer in this session has finished its analysis yet.",
+      422: "This session does not have enough data to score yet.",
+    } as Record<number, string>,
+    fallback: "The report could not be loaded. Try again in a moment.",
+  },
 };
 
-function failed(status: number): LoadResult {
-  return { ok: false, status, message: ERRORS[status] ?? "Laporan belum bisa dimuat. Coba lagi sebentar lagi." };
+function offline(locale: Locale): LoadResult {
+  return { ok: false, status: null, message: LOAD_COPY[locale].offline };
 }
 
-async function fetchReport(sessionId: string, rebuild: boolean, fetcher: typeof fetch): Promise<LoadResult> {
+function failed(status: number, locale: Locale): LoadResult {
+  const t = LOAD_COPY[locale];
+  return { ok: false, status, message: t.errors[status] ?? t.fallback };
+}
+
+async function fetchReport(sessionId: string, rebuild: boolean, fetcher: typeof fetch, locale: Locale): Promise<LoadResult> {
   const get = () => fetcher(`/api/reports?session_id=${sessionId}`).catch(() => null);
 
   let res = rebuild ? null : await get();
@@ -44,22 +64,27 @@ async function fetchReport(sessionId: string, rebuild: boolean, fetcher: typeof 
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ session_id: sessionId }),
     }).catch(() => null);
-    if (!built) return OFFLINE;
-    if (!built.ok) return failed(built.status);
+    if (!built) return offline(locale);
+    if (!built.ok) return failed(built.status, locale);
     res = await get();
   }
-  if (!res) return OFFLINE;
-  if (!res.ok) return failed(res.status);
+  if (!res) return offline(locale);
+  if (!res.ok) return failed(res.status, locale);
   const report = (await res.json().catch(() => null)) as ReportView | null;
-  return report ? { ok: true, report } : failed(500);
+  return report ? { ok: true, report } : failed(500, locale);
 }
 
 const inFlight = new Map<string, Promise<LoadResult>>();
 
-export function loadReport(sessionId: string, rebuild = false, fetcher: typeof fetch = fetch): Promise<LoadResult> {
+export function loadReport(
+  sessionId: string,
+  rebuild = false,
+  fetcher: typeof fetch = fetch,
+  locale: Locale = "id",
+): Promise<LoadResult> {
   const running = inFlight.get(sessionId);
   if (running) return running;
-  const request = fetchReport(sessionId, rebuild, fetcher).finally(() => inFlight.delete(sessionId));
+  const request = fetchReport(sessionId, rebuild, fetcher, locale).finally(() => inFlight.delete(sessionId));
   inFlight.set(sessionId, request);
   return request;
 }
@@ -125,9 +150,24 @@ export const NEXT_STEPS: Record<string, string> = {
   voice: "Tekankan kata kunci di setiap kalimat agar suara tidak datar.",
   content: "Tutup cerita dengan hasil yang bisa diukur, misalnya waktu yang dihemat.",
 };
+
+export const NEXT_STEPS_EN: Record<string, string> = {
+  eye_contact: "Stick a small note next to the camera and look at it when you make your main point.",
+  posture: "Sit up straight with both hands on the desk before you start, and keep it until the answer ends.",
+  fillers: "Replace fillers with a one-breath pause before the next sentence.",
+  pace: "Take a short pause at the end of each sentence to keep your pace steady.",
+  pauses: "Prepare your next point while you are still talking, and keep pauses under two seconds.",
+  voice: "Stress the key word in each sentence so your voice does not sound flat.",
+  content: "Close your story with a measurable result, such as the time you saved.",
+};
+
+export function nextSteps(locale: Locale = "id"): Record<string, string> {
+  return locale === "en" ? NEXT_STEPS_EN : NEXT_STEPS;
+}
 const WEIGHTS = new Map(rubric.dimensions.map((d) => [d.id, d.weight]));
 
-export function focusAreas(report: Pick<ReportView, "dimensionScores" | "answers">, max = 3) {
+export function focusAreas(report: Pick<ReportView, "dimensionScores" | "answers">, max = 3, locale: Locale = "id") {
+  const steps = nextSteps(locale);
   const lost = (d: { id: string; score: number }) => (WEIGHTS.get(d.id) ?? 0) * (100 - d.score);
   const advice = report.answers
     .filter((a) => a.scores?.content !== undefined && a.scores.content_feedback?.improvement)
@@ -136,7 +176,7 @@ export function focusAreas(report: Pick<ReportView, "dimensionScores" | "answers
     .filter((d) => lost(d) > 0)
     .sort((a, b) => lost(b) - lost(a))
     .slice(0, max)
-    .map((d) => ({ ...d, nextStep: (d.id === "content" && advice) || NEXT_STEPS[d.id] || "" }));
+    .map((d) => ({ ...d, nextStep: (d.id === "content" && advice) || steps[d.id] || "" }));
 }
 
 export function strongest(report: Pick<ReportView, "dimensionScores" | "answers">): { id: string; score: number } | null {
@@ -178,23 +218,42 @@ export function fastestWindow(
   return best;
 }
 
+const EMAIL_COPY = {
+  id: {
+    subject: "Laporan latihan EchoCV",
+    score: (score: number) => `Skor latihan: ${score} dari 100`,
+    focus: "Fokus latihan berikutnya:",
+    disclaimer: "Skor ini adalah latihan berbasis AI, bukan prediksi hasil wawancara kerja.",
+    link: "Laporan lengkap (perlu masuk ke akun EchoCV)",
+  },
+  en: {
+    subject: "EchoCV practice report",
+    score: (score: number) => `Practice score: ${score} out of 100`,
+    focus: "What to practise next:",
+    disclaimer: "This score is AI practice feedback, not a prediction of a job interview result.",
+    link: "Full report (sign in to EchoCV to open it)",
+  },
+};
+
 export function reportEmailHref(
   report: Pick<ReportView, "overallScore" | "dimensionScores" | "answers">,
   title: string,
   url: string,
   labels: Record<string, string>,
+  locale: Locale = "id",
 ): string {
+  const t = EMAIL_COPY[locale];
   const lines = [
-    `Laporan latihan EchoCV: ${title}`,
+    `${t.subject}: ${title}`,
     "",
-    `Skor latihan: ${report.overallScore} dari 100`,
+    t.score(report.overallScore),
     ...report.dimensionScores.map((d) => `- ${labels[d.id] ?? d.id}: ${d.score}`),
     "",
-    "Fokus latihan berikutnya:",
-    ...focusAreas(report).map((area, i) => `${i + 1}. ${labels[area.id] ?? area.id}: ${area.nextStep}`),
+    t.focus,
+    ...focusAreas(report, 3, locale).map((area, i) => `${i + 1}. ${labels[area.id] ?? area.id}: ${area.nextStep}`),
     "",
-    "Skor ini adalah latihan berbasis AI, bukan prediksi hasil wawancara kerja.",
-    `Laporan lengkap (perlu masuk ke akun EchoCV): ${url}`,
+    t.disclaimer,
+    `${t.link}: ${url}`,
   ];
-  return `mailto:?subject=${encodeURIComponent(`Laporan latihan EchoCV: ${title}`)}&body=${encodeURIComponent(lines.join("\n"))}`;
+  return `mailto:?subject=${encodeURIComponent(`${t.subject}: ${title}`)}&body=${encodeURIComponent(lines.join("\n"))}`;
 }

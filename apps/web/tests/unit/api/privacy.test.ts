@@ -79,6 +79,8 @@ vi.mock("@/lib/supabase/admin", () => ({
   },
 }));
 
+vi.mock("@/lib/i18n/server", () => ({ getLocale: async () => "id" }));
+
 const { GET: exportData } = await import("@/app/api/account/export/route");
 const { DELETE: deleteAccount } = await import("@/app/api/account/route");
 const { PATCH: changeConsent } = await import("@/app/api/consents/route");

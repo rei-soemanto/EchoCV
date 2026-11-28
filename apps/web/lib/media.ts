@@ -11,6 +11,18 @@ export const CAPTURE_ERROR_TEXT: Record<CaptureError, string> = {
   error: "Kamera tidak bisa dibuka. Coba lagi.",
 };
 
+export const CAPTURE_ERROR_TEXT_EN: Record<CaptureError, string> = {
+  denied: "Camera or microphone access was blocked. Allow it from the lock icon in the address bar, then try again.",
+  missing: "No camera or microphone was found. Connect one, then try again.",
+  busy: "The camera or microphone is being used by another app. Close that app, then try again.",
+  unsupported: "This browser cannot open the camera. Use the latest Chrome, Edge or Firefox over https.",
+  error: "The camera could not be opened. Try again.",
+};
+
+export function captureErrorText(error: CaptureError, locale: "id" | "en" = "id"): string {
+  return (locale === "en" ? CAPTURE_ERROR_TEXT_EN : CAPTURE_ERROR_TEXT)[error];
+}
+
 export function captureError(err: unknown): CaptureError {
   const name = err instanceof Error || err instanceof DOMException ? err.name : "";
   if (name === "NotAllowedError" || name === "SecurityError") return "denied";

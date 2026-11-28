@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { Hanken_Grotesk, IBM_Plex_Mono, Newsreader } from "next/font/google";
 
 import { PaperSwirls } from "@/components/paper-swirls";
+import { LocaleProvider } from "@/lib/i18n/client";
+import { getLocale } from "@/lib/i18n/server";
 import "./globals.css";
 
 const hanken = Hanken_Grotesk({ variable: "--font-hanken", subsets: ["latin"] });
@@ -16,20 +18,25 @@ const plexMono = IBM_Plex_Mono({
   weight: "400",
 });
 
-export const metadata: Metadata = {
-  title: "EchoCV",
-  description: "Latihan wawancara kerja dengan umpan balik yang tenang.",
+const DESCRIPTION = {
+  id: "Latihan wawancara kerja dengan umpan balik yang tenang.",
+  en: "Job interview practice with calm, practical feedback.",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: "EchoCV", description: DESCRIPTION[await getLocale()] };
+}
+
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  const locale = await getLocale();
   return (
     <html
-      lang="id"
+      lang={locale}
       className={`${hanken.variable} ${newsreader.variable} ${plexMono.variable} h-full antialiased`}
     >
       <body className="isolate flex min-h-full flex-col">
         <PaperSwirls />
-        {children}
+        <LocaleProvider locale={locale}>{children}</LocaleProvider>
       </body>
     </html>
   );

@@ -12,8 +12,68 @@ import {
   summarizeRecentUploads,
   type RecentUpload,
 } from "@/lib/practice/video-upload";
-import { decimal, NEXT_STEPS } from "@/lib/report/view";
+import { getLocale } from "@/lib/i18n/server";
+import { decimal, nextSteps } from "@/lib/report/view";
 import { createClient } from "@/lib/supabase/server";
+
+const COPY = {
+  id: {
+    title: "Beranda",
+    welcomeBack: (name: string) => `Selamat datang kembali, ${name}`,
+    welcome: (name: string) => `Selamat datang, ${name}`,
+    leadBack: "Lihat apa yang berubah sejak latihan pertama, lalu latih satu hal berikutnya.",
+    lead: "Mulai dengan satu latihan singkat. Laporan pertama Anda muncul di sini.",
+    newPractice: "Mulai latihan baru",
+    quick: "Latihan cepat: perkenalkan diri",
+    lastScore: "Skor latihan terakhir",
+    outOf: "dari 100",
+    change: "Perubahan sejak sesi pertama",
+    needTwo: "perlu dua sesi",
+    points: "poin",
+    withReport: "Sesi dengan laporan",
+    sessions: "sesi",
+    video: "Analisis video",
+    analysing: "Dianalisis",
+    failed: "Gagal",
+    openUpload: "Buka unggahan",
+    next: "Fokus berikutnya",
+    weakest: (score: string) => `Ini aspek dengan rata-rata terendah Anda (${score} dari 100).`,
+    practiseNow: "Latih sekarang",
+    recent: "Sesi terakhir",
+    all: "Lihat semua sesi",
+    none: "Belum ada sesi latihan.",
+  },
+  en: {
+    title: "Home",
+    welcomeBack: (name: string) => `Welcome back, ${name}`,
+    welcome: (name: string) => `Welcome, ${name}`,
+    leadBack: "See what changed since your first practice, then work on one next thing.",
+    lead: "Start with one short practice. Your first report will appear here.",
+    newPractice: "Start a new practice",
+    quick: "Quick practice: introduce yourself",
+    lastScore: "Latest practice score",
+    outOf: "out of 100",
+    change: "Change since your first session",
+    needTwo: "needs two sessions",
+    points: "points",
+    withReport: "Sessions with a report",
+    sessions: "sessions",
+    video: "Video analyses",
+    analysing: "Analysing",
+    failed: "Failed",
+    openUpload: "Open upload",
+    next: "Next focus",
+    weakest: (score: string) => `This is your lowest-scoring aspect on average (${score} out of 100).`,
+    practiseNow: "Practise now",
+    recent: "Recent sessions",
+    all: "See all sessions",
+    none: "No practice sessions yet.",
+  },
+};
+
+export async function generateMetadata() {
+  return { title: `${COPY[await getLocale()].title} · EchoCV` };
+}
 
 type UploadRow = {
   id: string;
@@ -73,43 +133,41 @@ export default async function DashboardPage() {
   const finished = history.sessions.filter((s) => s.overall_score !== null).length;
   const firstName = account.fullName.split(" ")[0];
   const weakest = history.weakest;
+  const locale = await getLocale();
+  const t = COPY[locale];
 
   return (
     <div className="flex flex-col gap-10">
       <header className="flex flex-col gap-2">
-        <h1 className="text-h1">{finished ? `Selamat datang kembali, ${firstName}` : `Selamat datang, ${firstName}`}</h1>
-        <p className="text-body text-ink-secondary">
-          {finished
-            ? "Lihat apa yang berubah sejak latihan pertama, lalu latih satu hal berikutnya."
-            : "Mulai dengan satu latihan singkat. Laporan pertama Anda muncul di sini."}
-        </p>
+        <h1 className="text-h1">{finished ? t.welcomeBack(firstName) : t.welcome(firstName)}</h1>
+        <p className="text-body text-ink-secondary">{finished ? t.leadBack : t.lead}</p>
       </header>
 
       <div className="flex flex-wrap items-center gap-4">
         <Link href="/practice" className={buttonVariants()}>
           <Image src="/icons/arrow-right.svg" alt="" width={20} height={20} />
-          Mulai latihan baru
+          {t.newPractice}
         </Link>
         <Link href="/practice?quick=1" className={buttonVariants({ variant: "link", size: "text" })}>
-          Latihan cepat: perkenalkan diri
+          {t.quick}
         </Link>
       </div>
 
       {latest && (
         <dl className="grid gap-10 sm:grid-cols-3">
-          <Stat label="Skor latihan terakhir" value={decimal(latest.score)} unit="dari 100" />
+          <Stat label={t.lastScore} value={decimal(latest.score)} unit={t.outOf} />
           <Stat
-            label="Perubahan sejak sesi pertama"
+            label={t.change}
             value={history.change === null ? "–" : `${history.change > 0 ? "+" : ""}${decimal(history.change)}`}
-            unit={history.change === null ? "perlu dua sesi" : "poin"}
+            unit={history.change === null ? t.needTwo : t.points}
           />
-          <Stat label="Sesi dengan laporan" value={String(finished)} unit="sesi" />
+          <Stat label={t.withReport} value={String(finished)} unit={t.sessions} />
         </dl>
       )}
 
       {videoAnalyses.length > 0 && (
         <section className="flex flex-col gap-4 border-t border-ink-primary pt-6">
-          <h2 className="text-h2">Analisis video</h2>
+          <h2 className="text-h2">{t.video}</h2>
           <ul className="flex flex-col">
             {videoAnalyses.map((item) => (
               <li
@@ -120,15 +178,15 @@ export default async function DashboardPage() {
                   <div className="flex flex-wrap items-center gap-3">
                     <h3 className="text-h3">{item.role}</h3>
                     <Badge tone={item.status === "processing" ? "accent" : "danger"}>
-                      {item.status === "processing" ? "Dianalisis" : "Gagal"}
+                      {item.status === "processing" ? t.analysing : t.failed}
                     </Badge>
                   </div>
                   {item.status === "failed" && (
-                    <p className="text-body-sm text-ink-danger">{failureReasonMessage(item.failureReason)}</p>
+                    <p className="text-body-sm text-ink-danger">{failureReasonMessage(item.failureReason, locale)}</p>
                   )}
                 </div>
                 <Link href={`/upload?session=${item.sessionId}`} className={buttonVariants({ variant: "outline" })}>
-                  Buka unggahan
+                  {t.openUpload}
                 </Link>
               </li>
             ))}
@@ -138,16 +196,16 @@ export default async function DashboardPage() {
 
       {weakest && (
         <section className="flex flex-col gap-4 border-t border-ink-primary pt-6">
-          <h2 className="text-h2">Fokus berikutnya</h2>
+          <h2 className="text-h2">{t.next}</h2>
           <div className="flex flex-wrap items-start justify-between gap-6">
             <div className="flex max-w-2xl flex-1 flex-col gap-2">
-              <h3 className="text-h3">{weakest.label.id}</h3>
+              <h3 className="text-h3">{weakest.label[locale]}</h3>
               <p className="text-body text-ink-secondary">
-                Ini aspek dengan rata-rata terendah Anda ({decimal(weakest.score)} dari 100). {NEXT_STEPS[weakest.id]}
+                {t.weakest(decimal(weakest.score))} {nextSteps(locale)[weakest.id]}
               </p>
             </div>
             <Link href="/practice" className={buttonVariants({ variant: "outline" })}>
-              Latih sekarang
+              {t.practiseNow}
             </Link>
           </div>
         </section>
@@ -155,17 +213,18 @@ export default async function DashboardPage() {
 
       <section className="flex flex-col gap-4">
         <div className="flex flex-wrap items-baseline justify-between gap-4">
-          <h2 className="text-h2">Sesi terakhir</h2>
+          <h2 className="text-h2">{t.recent}</h2>
           {history.sessions.length > 5 && (
             <Link href="/history" className={buttonVariants({ variant: "link", size: "text" })}>
-              Lihat semua sesi
+              {t.all}
             </Link>
           )}
         </div>
         {history.sessions.length ? (
-          <SessionTable sessions={history.sessions.slice(0, 5)} />
+          <SessionTable sessions={history.sessions.slice(0, 5)} locale={locale} />
         ) : (
-          <p className="text-body text-ink-secondary">Belum ada sesi latihan.</p>
+          <p className="text-body text-ink-secondary">{t.none}</p>
+
         )}
       </section>
     </div>

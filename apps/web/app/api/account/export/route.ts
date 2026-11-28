@@ -1,4 +1,5 @@
 import { accountExportPdf } from "@/lib/account-export-pdf";
+import { getLocale } from "@/lib/i18n/server";
 import { createClient } from "@/lib/supabase/server";
 
 const TABLES = ["practice_sessions", "session_questions", "answers", "uploads", "reports"] as const;
@@ -39,7 +40,7 @@ export async function GET(request: Request) {
       questions: rows[1].data ?? [],
       answers: rows[2].data ?? [],
       reports: rows[4].data ?? [],
-    });
+    }, await getLocale());
     return new Response(pdf as BodyInit, {
       headers: {
         "Content-Type": "application/pdf",

@@ -26,12 +26,114 @@ import {
   type LoadResult,
   type ReportView,
 } from "@/lib/report/view";
+import { useLocale } from "@/lib/i18n/client";
+import { defineCopy, type Locale } from "@/lib/i18n/locale";
 
-const LABELS: Record<string, string> = {
-  ...Object.fromEntries(rubric.dimensions.map((d) => [d.id, d.label.id])),
-  word_choice: "Pilihan kata",
-  relevance: "Relevansi",
+const LABELS: Record<Locale, Record<string, string>> = {
+  id: {
+    ...Object.fromEntries(rubric.dimensions.map((d) => [d.id, d.label.id])),
+    word_choice: "Pilihan kata",
+    relevance: "Relevansi",
+  },
+  en: {
+    ...Object.fromEntries(rubric.dimensions.map((d) => [d.id, d.label.en])),
+    word_choice: "Word choice",
+    relevance: "Relevance",
+  },
 };
+
+const COPY = defineCopy({
+  id: {
+    question: (n: number) => `Pertanyaan ${n}`,
+    skipped: "Dilewati",
+    notAnalysed: "Tidak dianalisis",
+    fastest: (seconds: number) => `Bagian tercepat (${seconds} detik):`,
+    wpm: (n: number) => `${n} kata per menit`,
+    tooFast: "Terlalu cepat",
+    fastNote: (high: number) =>
+      `Di bagian ini Anda bicara di atas ${high} kata per menit. Ambil napas di akhir kalimat agar tempo turun.`,
+    fastOk: "Tempo bagian tercepat ini masih dalam batas yang nyaman.",
+    wholeAnswer: "Sepanjang jawaban",
+    noNotes: "Tidak ada catatan penyampaian untuk jawaban ini.",
+    transcript: "Transkrip",
+    tooShort: "Jawaban ini terlalu singkat, jadi isi jawaban diberi skor 0.",
+    gaveUp: "Isi jawaban ini belum bisa dinilai setelah beberapa kali percobaan. Skor penyampaian tetap dihitung.",
+    good: "Sudah baik",
+    better: "Bisa ditingkatkan",
+    email: "Email laporan",
+    again: "Latihan lagi",
+    building: "Menyusun laporan",
+    buildingText: "Menyusun laporan. Ini bisa memakan waktu hingga satu menit.",
+    retry: "Coba lagi",
+    score: "Skor latihan",
+    outOf: "dari 100",
+    fillers: "Kata pengisi per menit",
+    fillerTarget: (n: string) => `target di bawah ${n}`,
+    longPauses: "Jeda panjang",
+    longPauseUnit: "lebih dari 2 detik",
+    content: "Isi jawaban",
+    pending: "Ada isi jawaban yang belum dinilai",
+    rescore: "Nilai ulang isi jawaban",
+    rescoreNote: (n: number) =>
+      `Tombol ini hanya muncul ketika evaluasi AI sempat tertunda atau mengalami batas waktu, dan otomatis hilang setelah seluruh jawaban selesai dinilai. Setiap jawaban dinilai paling banyak ${n} kali.`,
+    uploadMode: "Mode Unggah: kurang presisi",
+    uploadModeText:
+      "Skor kontak mata, senyum dan postur di sini kurang presisi dibanding mode Live, karena video unggahan tidak melalui kalibrasi.",
+    disclaimer: "Skor ini adalah latihan berbasis AI, bukan prediksi hasil wawancara kerja.",
+    focus: "Fokus latihan berikutnya",
+    strongest: (label: string, score: string) => `${label} adalah aspek terkuat Anda (${score}). Pertahankan. `,
+    startWithOne: "Mulai dari nomor satu; satu perubahan per latihan sudah cukup.",
+    areaScore: (score: string) => `Skor ${score} dari 100`,
+    pace: "Tempo bicara dan penanda waktu",
+    perAspect: "Skor per aspek",
+    smile: "Senyum hanya umpan balik dan tidak dihitung dalam skor latihan.",
+  },
+  en: {
+    question: (n: number) => `Question ${n}`,
+    skipped: "Skipped",
+    notAnalysed: "Not analysed",
+    fastest: (seconds: number) => `Fastest stretch (${seconds} seconds):`,
+    wpm: (n: number) => `${n} words per minute`,
+    tooFast: "Too fast",
+    fastNote: (high: number) =>
+      `Here you spoke faster than ${high} words per minute. Take a breath at the end of each sentence to slow down.`,
+    fastOk: "Your fastest stretch is still at a comfortable pace.",
+    wholeAnswer: "Whole answer",
+    noNotes: "No delivery notes for this answer.",
+    transcript: "Transcript",
+    tooShort: "This answer is too short, so its content scores 0.",
+    gaveUp: "This answer's content could not be scored after several attempts. The delivery scores still count.",
+    good: "Going well",
+    better: "Can improve",
+    email: "Email report",
+    again: "Practise again",
+    building: "Building the report",
+    buildingText: "Building the report. This can take up to a minute.",
+    retry: "Try again",
+    score: "Practice score",
+    outOf: "out of 100",
+    fillers: "Filler words per minute",
+    fillerTarget: (n: string) => `target below ${n}`,
+    longPauses: "Long pauses",
+    longPauseUnit: "over 2 seconds",
+    content: "Answer content",
+    pending: "Some answer content has not been scored yet",
+    rescore: "Score the answer content again",
+    rescoreNote: (n: number) =>
+      `This button only appears when the AI scoring was delayed or timed out, and disappears once every answer is scored. Each answer is scored at most ${n} times.`,
+    uploadMode: "Upload mode: less precise",
+    uploadModeText:
+      "Eye contact, smile and posture scores here are less precise than in Live mode, because uploaded videos are not calibrated.",
+    disclaimer: "This score is AI practice feedback, not a prediction of a job interview result.",
+    focus: "What to practise next",
+    strongest: (label: string, score: string) => `${label} is your strongest aspect (${score}). Keep it up. `,
+    startWithOne: "Start with number one; one change per practice is enough.",
+    areaScore: (score: string) => `Score ${score} out of 100`,
+    pace: "Speaking pace and time markers",
+    perAspect: "Score per aspect",
+    smile: "Smile is feedback only and never counts in the practice score.",
+  },
+});
 
 function Stat({ label, value, unit }: { label: string; value: string; unit: string }) {
   return (
@@ -55,14 +157,17 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 }
 
 function Answer({ report, answer }: { report: ReportView; answer: ReportView["answers"][number] }) {
+  const locale = useLocale();
+  const t = COPY[locale];
+  const labels = LABELS[locale];
   const n = answer.answerIndex + 1;
   if (answer.status !== "analyzed" || !answer.speechMetrics) {
     return (
       <div className="flex flex-col gap-2 border-t border-border-default pt-4">
-        <h3 className="text-h3">Pertanyaan {n}</h3>
+        <h3 className="text-h3">{t.question(n)}</h3>
         <p className="text-body">{answer.question}</p>
         <Badge tone="neutral" className="w-fit">
-          {answer.status === "skipped" ? "Dilewati" : "Tidak dianalisis"}
+          {answer.status === "skipped" ? t.skipped : t.notAnalysed}
         </Badge>
       </div>
     );
@@ -79,7 +184,7 @@ function Answer({ report, answer }: { report: ReportView; answer: ReportView["an
   return (
     <div className="flex flex-col gap-4 border-t border-border-default pt-4">
       <div className="flex flex-col gap-1">
-        <h3 className="text-h3">Pertanyaan {n}</h3>
+        <h3 className="text-h3">{t.question(n)}</h3>
         <p className="text-body text-ink-secondary">{answer.question}</p>
       </div>
       <TimecodeTape
@@ -89,17 +194,15 @@ function Answer({ report, answer }: { report: ReportView; answer: ReportView["an
       {fastest && (
         <div className="flex flex-col gap-1 border-l-2 border-border-strong pl-4">
           <p className="text-body-sm flex flex-wrap items-center gap-2">
-            <span className="font-semibold">Bagian tercepat ({Math.round((fastest.endMs - fastest.startMs) / 1000)} detik):</span>
+            <span className="font-semibold">{t.fastest(Math.round((fastest.endMs - fastest.startMs) / 1000))}</span>
             <span className="font-mono text-[13px]">
               {timecode(fastest.startMs)}–{timecode(fastest.endMs)}
             </span>
-            <span>{fastest.wordsPerMinute} kata per menit</span>
-            {fastest.wordsPerMinute > paceHigh && <Badge tone="warning">Terlalu cepat</Badge>}
+            <span>{t.wpm(fastest.wordsPerMinute)}</span>
+            {fastest.wordsPerMinute > paceHigh && <Badge tone="warning">{t.tooFast}</Badge>}
           </p>
           <p className="text-body-sm text-ink-secondary">
-            {fastest.wordsPerMinute > paceHigh
-              ? `Di bagian ini Anda bicara di atas ${Math.round(paceHigh)} kata per menit. Ambil napas di akhir kalimat agar tempo turun.`
-              : "Tempo bagian tercepat ini masih dalam batas yang nyaman."}{" "}
+            {fastest.wordsPerMinute > paceHigh ? t.fastNote(Math.round(paceHigh)) : t.fastOk}{" "}
             &ldquo;{fastest.text}&rdquo;
           </p>
         </div>
@@ -111,17 +214,17 @@ function Answer({ report, answer }: { report: ReportView; answer: ReportView["an
             .map((f, i) => (
               <FeedbackMarker
                 key={i}
-                time={f.atMs === undefined ? "Sepanjang jawaban" : timecode(f.atMs)}
-                title={LABELS[f.dimension] ?? f.dimension}
+                time={f.atMs === undefined ? t.wholeAnswer : timecode(f.atMs)}
+                title={labels[f.dimension] ?? f.dimension}
                 tip={f.message}
               />
             ))}
         </div>
       ) : (
-        <p className="text-body-sm text-ink-secondary">Tidak ada catatan penyampaian untuk jawaban ini.</p>
+        <p className="text-body-sm text-ink-secondary">{t.noNotes}</p>
       )}
       <div className="flex flex-col gap-3">
-        <h4 className="text-label">Transkrip</h4>
+        <h4 className="text-label">{t.transcript}</h4>
         {transcriptLines(speech).map((line, i) => (
           <p key={i} className="flex gap-6">
             <span className="shrink-0 font-mono text-[13px] leading-[26px] text-ink-tertiary">{timecode(line.atMs)}</span>
@@ -142,21 +245,21 @@ function Answer({ report, answer }: { report: ReportView; answer: ReportView["an
       {answer.contentStatus === "not_scored" && (
         <p className="text-body-sm text-ink-secondary">
           {speech.words.length < 3
-            ? "Jawaban ini terlalu singkat, jadi isi jawaban diberi skor 0."
-            : "Isi jawaban ini belum bisa dinilai setelah beberapa kali percobaan. Skor penyampaian tetap dihitung."}
+            ? t.tooShort
+            : t.gaveUp}
         </p>
       )}
       {content && (
         <div className="grid gap-x-10 gap-y-4 md:grid-cols-2">
           <div className="flex flex-col gap-2">
             <Badge tone="success" className="w-fit">
-              Sudah baik
+              {t.good}
             </Badge>
             <p className="text-body-sm text-ink-secondary">{content.strength}</p>
           </div>
           <div className="flex flex-col gap-2">
             <Badge tone="warning" className="w-fit">
-              Bisa ditingkatkan
+              {t.better}
             </Badge>
             <p className="text-body-sm text-ink-secondary">{content.improvement}</p>
           </div>
@@ -179,15 +282,18 @@ export function SessionReport({
   fillerTarget: number | null;
   lessPrecise: boolean;
 }) {
+  const locale = useLocale();
+  const t = COPY[locale];
+  const labels = LABELS[locale];
   const [result, setResult] = useState<LoadResult | null>(null);
   const [attempt, setAttempt] = useState({ rebuild: false });
   useEffect(() => {
     let live = true;
-    loadReport(sessionId, attempt.rebuild).then((r) => live && setResult(r));
+    loadReport(sessionId, attempt.rebuild, fetch, locale).then((r) => live && setResult(r));
     return () => {
       live = false;
     };
-  }, [sessionId, attempt]);
+  }, [sessionId, attempt, locale]);
   const waited = useElapsed(result === null);
   const load = (rebuild: boolean) => {
     setResult(null);
@@ -196,7 +302,7 @@ export function SessionReport({
 
   const emailHref =
     result?.ok && typeof window !== "undefined"
-      ? reportEmailHref(result.report, title, window.location.href, LABELS)
+      ? reportEmailHref(result.report, title, window.location.href, labels, locale)
       : null;
   const header = (
     <header className="flex flex-wrap items-start justify-between gap-6">
@@ -207,12 +313,12 @@ export function SessionReport({
       <div className="flex flex-wrap items-center gap-4">
         {emailHref && (
           <a href={emailHref} className={buttonVariants({ variant: "outline" })}>
-            Email laporan
+            {t.email}
           </a>
         )}
         <Link href="/practice" className={buttonVariants()}>
           <Image src="/icons/arrow-right.svg" alt="" width={20} height={20} />
-          Latihan lagi
+          {t.again}
         </Link>
       </div>
     </header>
@@ -223,9 +329,9 @@ export function SessionReport({
       <div className="flex flex-col gap-10">
         {header}
         <div className="flex max-w-xl flex-col gap-3">
-          <ProgressBar label="Menyusun laporan" value={estimate(waited, 25_000)} />
+          <ProgressBar label={t.building} value={estimate(waited, 25_000)} />
           <p role="status" className="text-body text-ink-secondary">
-            Menyusun laporan. Ini bisa memakan waktu hingga satu menit.
+            {t.buildingText}
           </p>
         </div>
       </div>
@@ -239,7 +345,7 @@ export function SessionReport({
           <p className="text-body">{result.message}</p>
           {(result.status === null || result.status >= 500) && (
             <button type="button" onClick={() => load(attempt.rebuild)} className={buttonVariants({ variant: "outline", className: "w-fit" })}>
-              Coba lagi
+              {t.retry}
             </button>
           )}
         </div>
@@ -254,7 +360,7 @@ export function SessionReport({
   const wpmBand = thresholds.pace[language].wordsPerMinute;
   const low = Math.round(wpmBand.low);
   const high = Math.round(wpmBand.high);
-  const focus = focusAreas(report);
+  const focus = focusAreas(report, 3, locale);
   const best = strongest(report);
 
   return (
@@ -263,58 +369,51 @@ export function SessionReport({
 
       <div className="flex flex-col gap-6">
         <div className="grid gap-x-10 gap-y-6 sm:grid-cols-2 lg:grid-cols-4">
-          <Stat label="Skor latihan" value={String(report.overallScore)} unit="dari 100" />
+          <Stat label={t.score} value={String(report.overallScore)} unit={t.outOf} />
           <Stat
-            label="Kata pengisi per menit"
+            label={t.fillers}
             value={stats.fillersPerMinute === null ? "–" : decimal(stats.fillersPerMinute)}
-            unit={fillerTarget === null ? "" : `target di bawah ${decimal(fillerTarget)}`}
+            unit={fillerTarget === null ? "" : t.fillerTarget(decimal(fillerTarget))}
           />
-          <Stat label="Jeda panjang" value={String(stats.longPauses)} unit="lebih dari 2 detik" />
-          <Stat label="Isi jawaban" value={content ? String(content.score) : "–"} unit="dari 100" />
+          <Stat label={t.longPauses} value={String(stats.longPauses)} unit={t.longPauseUnit} />
+          <Stat label={t.content} value={content ? String(content.score) : "–"} unit={t.outOf} />
         </div>
         {hasPendingContent(report) && (
           <div className="flex flex-col items-start gap-2 rounded-lg border border-border-default bg-surface-card p-4">
             <div className="flex flex-wrap items-center gap-3">
               <Badge tone="warning" className="shrink whitespace-normal">
-                Ada isi jawaban yang belum dinilai
+                {t.pending}
               </Badge>
               <button type="button" onClick={() => load(true)} className={buttonVariants({ variant: "outline" })}>
-                Nilai ulang isi jawaban
+                {t.rescore}
               </button>
             </div>
-            <p className="text-caption text-ink-secondary">
-              Tombol ini hanya muncul ketika evaluasi AI sempat tertunda atau mengalami batas waktu, dan otomatis hilang setelah seluruh jawaban selesai dinilai. Setiap jawaban dinilai paling banyak {sessionSettings.maxContentAttempts} kali.
-            </p>
+            <p className="text-caption text-ink-secondary">{t.rescoreNote(sessionSettings.maxContentAttempts)}</p>
           </div>
         )}
         {lessPrecise && (
           <div className="flex flex-col items-start gap-2">
-            <Badge tone="warning">Mode Unggah: kurang presisi</Badge>
-            <p className="text-body-sm text-ink-secondary">
-              Skor kontak mata, senyum dan postur di sini kurang presisi dibanding mode Live, karena video unggahan tidak
-              melalui kalibrasi.
-            </p>
+            <Badge tone="warning">{t.uploadMode}</Badge>
+            <p className="text-body-sm text-ink-secondary">{t.uploadModeText}</p>
           </div>
         )}
-        <p className="text-body-sm text-ink-secondary">
-          Skor ini adalah latihan berbasis AI, bukan prediksi hasil wawancara kerja.
-        </p>
+        <p className="text-body-sm text-ink-secondary">{t.disclaimer}</p>
       </div>
 
       {focus.length > 0 && (
         <section className="flex flex-col gap-4 border-t border-ink-primary pt-6">
-          <h2 className="text-h2">Fokus latihan berikutnya</h2>
+          <h2 className="text-h2">{t.focus}</h2>
           <p className="text-body text-ink-secondary">
-            {best && `${LABELS[best.id] ?? best.id} adalah aspek terkuat Anda (${decimal(best.score)}). Pertahankan. `}
-            Mulai dari nomor satu; satu perubahan per latihan sudah cukup.
+            {best && t.strongest(labels[best.id] ?? best.id, decimal(best.score))}
+            {t.startWithOne}
           </p>
           <ol className="grid gap-x-10 gap-y-6 md:grid-cols-3">
             {focus.map((area, i) => (
               <li key={area.id} className="flex flex-col gap-2 border-t border-border-default pt-4">
                 <h3 className="text-h3">
-                  {i + 1}. {LABELS[area.id] ?? area.id}
+                  {i + 1}. {labels[area.id] ?? area.id}
                 </h3>
-                <p className="text-body-sm text-ink-secondary">Skor {decimal(area.score)} dari 100</p>
+                <p className="text-body-sm text-ink-secondary">{t.areaScore(decimal(area.score))}</p>
                 <p className="text-body-sm">{area.nextStep}</p>
               </li>
             ))}
@@ -323,7 +422,7 @@ export function SessionReport({
       )}
 
       <section className="flex flex-col gap-4 border-t border-ink-primary pt-6">
-        <h2 className="text-h2">Tempo bicara dan penanda waktu</h2>
+        <h2 className="text-h2">{t.pace}</h2>
         {stats.wordsPerMinute !== null && (
           <PaceMeter
             wpm={stats.wordsPerMinute}
@@ -331,6 +430,7 @@ export function SessionReport({
             max={Math.max(200, stats.wordsPerMinute)}
             targetLow={low}
             targetHigh={high}
+            locale={locale}
           />
         )}
         {report.answers.map((answer) => (
@@ -338,16 +438,17 @@ export function SessionReport({
         ))}
       </section>
 
-      <Section title="Skor per aspek">
+      <Section title={t.perAspect}>
         <dl className="grid gap-x-10 gap-y-3 sm:grid-cols-2">
           {report.dimensionScores.map((d) => (
             <div key={d.id} className="text-body-sm flex justify-between gap-4 border-b border-border-default pb-3">
-              <dt className="text-ink-secondary">{LABELS[d.id] ?? d.id}</dt>
+              <dt className="text-ink-secondary">{labels[d.id] ?? d.id}</dt>
               <dd className="font-mono">{d.score}</dd>
             </div>
           ))}
         </dl>
-        <p className="text-body-sm text-ink-secondary">Senyum hanya umpan balik dan tidak dihitung dalam skor latihan.</p>
+        <p className="text-body-sm text-ink-secondary">{t.smile}</p>
+
       </Section>
     </div>
   );

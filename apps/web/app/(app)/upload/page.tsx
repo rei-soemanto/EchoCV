@@ -12,11 +12,42 @@ import {
   type RecentUpload,
   type RecentUploadSession,
 } from "@/lib/practice/video-upload";
+import { getLocale } from "@/lib/i18n/server";
+import type { Locale } from "@/lib/i18n/locale";
 import { createClient } from "@/lib/supabase/server";
 
 import { UploadSession, type UploadItem } from "./upload-session";
 
-export const metadata = { title: "Unggah rekaman · EchoCV" };
+const COPY = {
+  id: {
+    title: "Unggah rekaman",
+    practiceSession: "Sesi latihan",
+    newSession: "Atur sesi baru",
+    recent: "Analisis video terakhir",
+    analysing: "Dianalisis",
+    failed: "Gagal",
+    done: "Selesai",
+    resume: "Lanjutkan unggahan",
+    report: "Lihat laporan",
+    start: "Atur sesi dengan mode Unggah dulu, lalu unggah satu video jawaban untuk setiap pertanyaan.",
+  },
+  en: {
+    title: "Upload a recording",
+    practiceSession: "Practice session",
+    newSession: "Set up a new session",
+    recent: "Recent video analyses",
+    analysing: "Analysing",
+    failed: "Failed",
+    done: "Done",
+    resume: "Continue uploading",
+    report: "View report",
+    start: "Set up a session in Upload mode first, then upload one answer video for each question.",
+  },
+};
+
+export async function generateMetadata() {
+  return { title: `${COPY[await getLocale()].title} · EchoCV` };
+}
 
 type RecentUploadRow = {
   id: string;
@@ -46,7 +77,10 @@ type RecentSessionEntry = RecentUploadSession & {
   sessionStatus: string | null;
 };
 
-async function loadRecentSessions(supabase: Awaited<ReturnType<typeof createClient>>): Promise<RecentSessionEntry[]> {
+async function loadRecentSessions(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  locale: Locale,
+): Promise<RecentSessionEntry[]> {
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) return [];
   const { data: rows } = await supabase
@@ -80,34 +114,35 @@ async function loadRecentSessions(supabase: Awaited<ReturnType<typeof createClie
     const session = byId.get(item.sessionId);
     return {
       ...item,
-      role: session?.role ?? "Sesi latihan",
+      role: session?.role ?? COPY[locale].practiceSession,
       sessionStatus: session?.status ?? null,
     };
   });
 }
 
-function Start({ description, recent }: { description: string; recent: RecentSessionEntry[] }) {
+function Start({ description, recent, locale }: { description: string; recent: RecentSessionEntry[]; locale: Locale }) {
+  const t = COPY[locale];
   return (
-    <PlaceholderPage title="Unggah rekaman" description={description}>
+    <PlaceholderPage title={t.title} description={description}>
       <Link href="/practice" className={buttonVariants({ className: "w-fit" })}>
-        Atur sesi baru
+        {t.newSession}
       </Link>
       {recent.length > 0 && (
         <section className="mt-4 flex flex-col gap-4 border-t border-ink-primary pt-6">
-          <h2 className="text-h2">Analisis video terakhir</h2>
+          <h2 className="text-h2">{t.recent}</h2>
           <ul className="flex flex-col">
             {recent.map((item) => {
               const badge =
                 item.status === "processing"
-                  ? { tone: "accent" as const, label: "Dianalisis" }
+                  ? { tone: "accent" as const, label: t.analysing }
                   : item.status === "failed"
-                    ? { tone: "danger" as const, label: "Gagal" }
-                    : { tone: "success" as const, label: "Selesai" };
+                    ? { tone: "danger" as const, label: t.failed }
+                    : { tone: "success" as const, label: t.done };
               const action =
                 item.sessionStatus === "in_progress"
-                  ? { href: `/upload?session=${item.sessionId}`, label: "Lanjutkan unggahan" }
+                  ? { href: `/upload?session=${item.sessionId}`, label: t.resume }
                   : item.sessionStatus === "finished"
-                    ? { href: `/report/${item.sessionId}`, label: "Lihat laporan" }
+                    ? { href: `/report/${item.sessionId}`, label: t.report }
                     : null;
               return (
                 <li
@@ -120,7 +155,7 @@ function Start({ description, recent }: { description: string; recent: RecentSes
                       <Badge tone={badge.tone}>{badge.label}</Badge>
                     </div>
                     {item.status === "failed" && (
-                      <p className="text-body-sm text-ink-danger">{failureReasonMessage(item.failureReason)}</p>
+                      <p className="text-body-sm text-ink-danger">{failureReasonMessage(item.failureReason, locale)}</p>
                     )}
                   </div>
                   {action && (
@@ -141,20 +176,16 @@ function Start({ description, recent }: { description: string; recent: RecentSes
 export default async function UploadPage(props: PageProps<"/upload">) {
   const { session: id } = await props.searchParams;
   const supabase = await createClient();
+  const locale = await getLocale();
   if (!isUuid(id)) {
-    const recent = await loadRecentSessions(supabase);
-    return (
-      <Start
-        description="Atur sesi dengan mode Unggah dulu, lalu unggah satu video jawaban untuk setiap pertanyaan."
-        recent={recent}
-      />
-    );
+    const recent = await loadRecentSessions(supabase, locale);
+    return <Start description={COPY[locale].start} recent={recent} locale={locale} />;
   }
 
-  const opened = await openSession(supabase, id, "upload");
+  const opened = await openSession(supabase, id, "upload", locale);
   if ("problem" in opened) {
-    const recent = await loadRecentSessions(supabase);
-    return <Start description={opened.problem!} recent={recent} />;
+    const recent = await loadRecentSessions(supabase, locale);
+    return <Start description={opened.problem!} recent={recent} locale={locale} />;
   }
   const { questions, answers } = opened;
 
@@ -184,7 +215,8 @@ export default async function UploadPage(props: PageProps<"/upload">) {
       return {
         ...base,
         state: "waiting",
-        problem: failureReasonMessage(parseFailureReason(latest.failure_reason)),
+        problem: failureReasonMessage(parseFailureReason(latest.failure_reason), locale),
+
       };
     }
     return { ...base, state: "waiting" };

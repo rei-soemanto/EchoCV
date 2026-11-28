@@ -10,6 +10,7 @@ export default defineConfig({
   testDir: "tests/e2e",
   use: {
     baseURL: "http://localhost:3000",
+    locale: "id-ID",
     permissions: ["camera", "microphone"],
     launchOptions: {
       args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"],

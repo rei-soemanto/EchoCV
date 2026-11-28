@@ -5,11 +5,14 @@ import {
   type ActivePlan,
   type ServerPlan,
 } from "@/lib/plans";
+import { getLocale } from "@/lib/i18n/server";
 import { createClient } from "@/lib/supabase/server";
 
 import { PlansView } from "./plans-view";
 
-export const metadata = { title: "Paket · EchoCV" };
+export async function generateMetadata() {
+  return { title: (await getLocale()) === "en" ? "Plans · EchoCV" : "Paket · EchoCV" };
+}
 
 export default async function PlansPage() {
   const supabase = await createClient();

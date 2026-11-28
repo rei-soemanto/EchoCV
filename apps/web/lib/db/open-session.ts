@@ -5,26 +5,43 @@ export type SessionQuestion = { id: string; position: number; question_text: str
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
 
-export async function openSession(supabase: Supabase, id: string, mode: "live" | "upload") {
+const PROBLEMS = {
+  id: {
+    missing: "Sesi ini tidak ditemukan.",
+    notLive: "Sesi ini memakai mode Unggah, bukan Live.",
+    notUpload: "Sesi ini memakai mode Live, bukan Unggah.",
+    closed: "Sesi ini sudah selesai atau dibatalkan.",
+    noQuestions: "Sesi ini belum punya pertanyaan.",
+  },
+  en: {
+    missing: "This session was not found.",
+    notLive: "This session uses Upload mode, not Live.",
+    notUpload: "This session uses Live mode, not Upload.",
+    closed: "This session has already finished or been cancelled.",
+    noQuestions: "This session has no questions yet.",
+  },
+};
+
+export async function openSession(supabase: Supabase, id: string, mode: "live" | "upload", locale: "id" | "en" = "id") {
+  const t = PROBLEMS[locale];
   const { data: session } = await supabase
     .from("practice_sessions")
     .select("id, mode, status")
     .eq("id", id)
     .maybeSingle();
-  if (!session) return { problem: "Sesi ini tidak ditemukan." };
+  if (!session) return { problem: t.missing };
   if (session.mode !== mode) {
-    return {
-      problem: mode === "live" ? "Sesi ini memakai mode Unggah, bukan Live." : "Sesi ini memakai mode Live, bukan Unggah.",
-    };
+    return { problem: mode === "live" ? t.notLive : t.notUpload };
   }
-  if (session.status !== "in_progress") return { problem: "Sesi ini sudah selesai atau dibatalkan." };
+  if (session.status !== "in_progress") return { problem: t.closed };
 
   const { data: questions } = await supabase
     .from("session_questions")
     .select("id, position, question_text")
     .eq("session_id", id)
     .order("position");
-  if (!questions?.length) return { problem: "Sesi ini belum punya pertanyaan." };
+  if (!questions?.length) return { problem: t.noQuestions };
+
 
   const { data: answers } = await supabase
     .from("answers")

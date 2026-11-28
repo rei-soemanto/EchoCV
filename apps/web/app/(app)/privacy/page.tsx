@@ -1,12 +1,13 @@
 import { getLocale } from "@/lib/i18n/server";
 import { createClient } from "@/lib/supabase/server";
 
+import { LanguageSetting } from "./language-setting";
 import { PrivacySettings } from "./privacy-settings";
 
 const COPY = {
   id: {
-    title: "Privasi dan data",
-    lead: "Anda yang mengatur data latihan Anda. Perubahan di sini berlaku untuk sesi berikutnya.",
+    title: "Pengaturan dan privasi",
+    lead: "Atur bahasa EchoCV dan data latihan Anda. Perubahan di sini berlaku untuk sesi berikutnya.",
     guarantee: "Jaminan Privasi EchoCV",
     items: [
       [
@@ -28,8 +29,8 @@ const COPY = {
     ],
   },
   en: {
-    title: "Privacy and data",
-    lead: "You control your practice data. Changes here apply from your next session.",
+    title: "Settings and privacy",
+    lead: "Choose EchoCV's language and control your practice data. Changes here apply from your next session.",
     guarantee: "EchoCV privacy promise",
     items: [
       [
@@ -74,6 +75,7 @@ export default async function PrivacyPage() {
           <h1 className="text-h1">{t.title}</h1>
           <p className="text-body text-ink-secondary">{t.lead}</p>
         </header>
+        <LanguageSetting />
         <PrivacySettings
           initial={{ model_training: Boolean(consents?.model_training), hr_rater_sharing: Boolean(consents?.hr_rater_sharing) }}
         />

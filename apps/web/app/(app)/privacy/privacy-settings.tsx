@@ -106,7 +106,7 @@ export function PrivacySettings({ initial }: { initial: OptionalConsents }) {
 
   return (
     <>
-      <section className="flex flex-col gap-2">
+      <section className="flex flex-col gap-2 border-t border-border-default pt-6">
         <h2 className="text-h2">{t.consents}</h2>
         <div className="flex w-full items-center justify-between gap-6 border-t border-border-default py-5">
           <span className="flex min-w-0 flex-1 flex-col gap-1">

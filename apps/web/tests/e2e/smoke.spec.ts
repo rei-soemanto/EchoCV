@@ -36,7 +36,7 @@ test("sidebar reaches every app page and marks the current one", async ({ page }
     ["Riwayat sesi", "/history"],
     ["Kemajuan", "/progress"],
     ["Paket", "/plans"],
-    ["Privasi dan data", "/privacy"],
+    ["Pengaturan dan privasi", "/privacy"],
     ["Beranda", "/dashboard"],
   ]) {
     await nav.getByRole("link", { name: label }).click();

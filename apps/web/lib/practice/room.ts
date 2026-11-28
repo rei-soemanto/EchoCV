@@ -1,3 +1,4 @@
+import type { Locale } from "@/lib/i18n/locale";
 import type { LiveHint, BehaviourType } from "@/lib/vision/answer-tracker";
 
 export function formatClock(ms: number): string {
@@ -17,8 +18,22 @@ const BEHAVIOURS: Record<BehaviourType, string> = {
   slouching: "Postur membungkuk. Coba duduk tegak.",
 };
 
-export function hintText(hint: LiveHint | null, active: BehaviourType[]): string[] {
-  return [...(hint ? [HINTS[hint]] : []), ...active.map((b) => BEHAVIOURS[b])];
+const HINTS_EN: Record<LiveHint, string> = {
+  face_not_visible: "Your face is not visible. Keep your face inside the frame.",
+  look_at_camera: "Try looking at the camera lens while you answer.",
+};
+
+const BEHAVIOURS_EN: Record<BehaviourType, string> = {
+  touching_face: "Hand on your face. Rest your hands comfortably.",
+  arms_crossed: "Arms crossed. Try opening your arms.",
+  reading_notes: "You seem to be reading notes. Try answering while looking at the camera.",
+  slouching: "Slouching. Try sitting up straight.",
+};
+
+export function hintText(hint: LiveHint | null, active: BehaviourType[], locale: Locale = "id"): string[] {
+  const hints = locale === "en" ? HINTS_EN : HINTS;
+  const behaviours = locale === "en" ? BEHAVIOURS_EN : BEHAVIOURS;
+  return [...(hint ? [hints[hint]] : []), ...active.map((b) => behaviours[b])];
 }
 
 const GUIDE_KEY = "echocv.room.guide";

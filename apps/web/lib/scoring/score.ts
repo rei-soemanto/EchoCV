@@ -106,13 +106,30 @@ export function deliveryScores(metrics: AnswerMetrics, bands: Band[], language: 
   return scores;
 }
 
-export function contentScore(parts: ContentParts, metrics: AnswerMetrics, bands: Band[], language: Language): number {
+export function contentScore(
+  parts: ContentParts,
+  metrics: AnswerMetrics,
+  bands: Band[],
+  language: Language,
+  inappropriateWords = 0,
+): number {
   const mixingBand = language === "en" ? findBand(bands, "clarity_mixing", "en") : undefined;
-  const clarity =
+  const mixed =
     mixingBand && metrics.mixed_word_pct !== null
       ? Math.min(parts.clarity, bandScore(metrics.mixed_word_pct, mixingBand))
       : parts.clarity;
+  const clarity = inappropriateWords > 0 ? Math.min(mixed, rubric.inappropriateLanguage.clarityMax) : mixed;
   return round((parts.star + parts.relevance + clarity) / 3);
+}
+
+export function isOffTopic(parts: ContentParts | null | undefined): boolean {
+  return parts ? parts.relevance < rubric.offTopic.relevanceBelow : false;
+}
+
+export function answerOverall(scores: Scores, offTopic: boolean): number | null {
+  const overall = overallScore(scores);
+  if (overall === null || !offTopic || scores.content === undefined) return overall;
+  return Math.min(overall, scores.content);
 }
 
 export function sessionScores(answers: Scores[]): Scores {

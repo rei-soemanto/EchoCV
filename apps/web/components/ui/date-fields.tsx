@@ -2,11 +2,26 @@
 
 import { useId, useRef, useState } from "react";
 
+import { useLocale } from "@/lib/i18n/client";
+
 const PARTS = [
-  { key: "day", label: "Tanggal", placeholder: "HH", length: 2 },
-  { key: "month", label: "Bulan", placeholder: "BB", length: 2 },
-  { key: "year", label: "Tahun", placeholder: "TTTT", length: 4 },
+  { key: "day", length: 2 },
+  { key: "month", length: 2 },
+  { key: "year", length: 4 },
 ] as const;
+
+const PART_COPY = {
+  id: {
+    day: { label: "Tanggal", placeholder: "HH" },
+    month: { label: "Bulan", placeholder: "BB" },
+    year: { label: "Tahun", placeholder: "TTTT" },
+  },
+  en: {
+    day: { label: "Day", placeholder: "DD" },
+    month: { label: "Month", placeholder: "MM" },
+    year: { label: "Year", placeholder: "YYYY" },
+  },
+};
 type Part = (typeof PARTS)[number]["key"];
 
 export function joinDate(parts: Record<Part, string>): string {
@@ -27,6 +42,7 @@ export function DateFields({
   onChange: (value: string) => void;
 }) {
   const id = useId();
+  const copy = PART_COPY[useLocale()];
   const [parts, setParts] = useState<Record<Part, string>>({ day: "", month: "", year: "" });
   const boxes = useRef<(HTMLInputElement | null)[]>([]);
 
@@ -52,14 +68,14 @@ export function DateFields({
       <div className="flex gap-3">
         {PARTS.map((part, i) => (
           <label key={part.key} className={`flex flex-col gap-1 ${part.key === "year" ? "w-28" : "w-20"}`}>
-            <span className="text-body-sm text-ink-secondary">{part.label}</span>
+            <span className="text-body-sm text-ink-secondary">{copy[part.key].label}</span>
             <input
               ref={(el) => {
                 boxes.current[i] = el;
               }}
               inputMode="numeric"
               autoComplete={`bday-${part.key}`}
-              placeholder={part.placeholder}
+              placeholder={copy[part.key].placeholder}
               value={parts[part.key]}
               aria-invalid={error ? true : undefined}
               onChange={(event) => type(i, event.target.value)}

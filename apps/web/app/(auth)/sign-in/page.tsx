@@ -1,13 +1,22 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
+import { LocaleToggle } from "@/components/locale-toggle";
 import { afterSignIn } from "@/lib/auth";
+import { getLocale } from "@/lib/i18n/server";
 import { safeNextPath } from "@/lib/supabase/proxy";
 import { createClient } from "@/lib/supabase/server";
 
 import { SignInForm } from "./sign-in-form";
 
-export const metadata = { title: "Masuk atau daftar · EchoCV" };
+const COPY = {
+  id: { title: "Masuk atau daftar", tagline: "Latihan wawancara kerja dengan umpan balik yang tenang." },
+  en: { title: "Sign in or sign up", tagline: "Job interview practice with calm, practical feedback." },
+};
+
+export async function generateMetadata() {
+  return { title: `${COPY[await getLocale()].title} · EchoCV` };
+}
 
 const TICKS = Array.from({ length: 17 }, (_, i) => i);
 
@@ -17,6 +26,7 @@ export default async function SignInPage(props: PageProps<"/sign-in">) {
   const supabase = await createClient();
   const { data } = await supabase.auth.getClaims();
   if (data?.claims) redirect(afterSignIn(next));
+  const t = COPY[await getLocale()];
 
   return (
     <div className="flex flex-1 flex-col lg:flex-row">
@@ -25,7 +35,7 @@ export default async function SignInPage(props: PageProps<"/sign-in">) {
           EchoCV
         </Link>
         <div className="hidden flex-col gap-6 lg:flex">
-          <p className="text-h2">Latihan wawancara kerja dengan umpan balik yang tenang.</p>
+          <p className="text-h2">{t.tagline}</p>
           <div className="relative h-10 w-full bg-surface-sunken" aria-hidden="true">
             {TICKS.map((i) => (
               <span
@@ -38,7 +48,8 @@ export default async function SignInPage(props: PageProps<"/sign-in">) {
           </div>
         </div>
       </div>
-      <main className="flex flex-1 justify-center px-4 py-12 lg:items-center">
+      <main className="relative flex flex-1 justify-center px-4 py-12 lg:items-center">
+        <LocaleToggle className="absolute top-4 right-4 md:right-12" />
         <SignInForm next={next} failed={params.auth_error !== undefined} />
       </main>
     </div>

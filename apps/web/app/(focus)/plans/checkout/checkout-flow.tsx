@@ -8,6 +8,8 @@ import { TopBar } from "@/components/top-bar";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { estimate, ProgressBar, useElapsed } from "@/components/ui/progress-bar";
+import { useLocale } from "@/lib/i18n/client";
+import { defineCopy } from "@/lib/i18n/locale";
 import {
   createCheckout,
   fetchCurrentPlan,
@@ -17,6 +19,7 @@ import {
   hasSubscriptionActivated,
   isMidtransUrl,
   isPaidPlanId,
+  localizePlans,
   snapScriptUrl,
   type ActivePlan,
   type CheckoutOrder,
@@ -24,6 +27,125 @@ import {
   type PaidPlanId,
   type Plan,
 } from "@/lib/plans";
+
+const COPY = defineCopy({
+  id: {
+    stepsLabel: "Tahap pembayaran",
+    step1: "1. Pilih paket",
+    step2: "2. Pembayaran",
+    step3: "3. Konfirmasi",
+    badUrl: "Alamat pembayaran Midtrans tidak valid. Coba lagi sebentar lagi.",
+    notActive: "Paket belum aktif. Jika Anda baru saja membayar, tunggu sebentar lalu periksa lagi.",
+    note: "Pembayaran",
+    noteSandbox: "Pembayaran sandbox",
+    sandbox: "Mode sandbox",
+    sandboxText: "Transaksi ini memakai Midtrans sandbox untuk uji coba. Tidak ada uang sungguhan yang ditarik.",
+    choose: "Pilih paket terlebih dahulu",
+    chooseText: "Pilih paket berbayar dulu sebelum melanjutkan pembayaran.",
+    backToPlans: "Kembali ke daftar paket",
+    summary: "Ringkasan pembayaran",
+    summaryText: "Periksa rincian paket sebelum melanjutkan pembayaran di Midtrans.",
+    plan: "Paket",
+    price: "Harga",
+    length: "Masa aktif",
+    account: "Akun",
+    accountFallback: "Akun EchoCV",
+    method: "Metode pembayaran",
+    methodValue: "Midtrans (QRIS, virtual account, e-wallet, kartu)",
+    stillActive: (name: string, until: string | null) =>
+      `Paket ${name} Anda masih aktif${until ? ` sampai ${until}` : ""}. Masa aktif paket baru akan ditambahkan setelah pembayaran terkonfirmasi.`,
+    closed: "Jendela pembayaran ditutup sebelum selesai. Anda dapat membukanya kembali atau menyelesaikan lewat tautan Midtrans.",
+    reopen: "Buka lagi jendela pembayaran",
+    openMidtrans: "Buka halaman pembayaran Midtrans",
+    preparing: "Menyiapkan pembayaran…",
+    pay: "Bayar dengan Midtrans",
+    waitingBadge: "Menunggu pembayaran",
+    waitingTitle: "Menunggu konfirmasi pembayaran",
+    waitingText: "Selesaikan pembayaran Anda di Midtrans. Halaman ini memeriksa status aktivasi paket secara otomatis.",
+    orderNumber: "Nomor pesanan",
+    checkingServer: "Memeriksa konfirmasi dari server…",
+    pollStopped: "Pemeriksaan otomatis berhenti sementara. Jika Anda sudah membayar, tekan tombol periksa status di bawah.",
+    checking: "Memeriksa status…",
+    check: "Periksa status paket",
+    backToPlan: "Kembali ke paket",
+    paid: "Pembayaran berhasil",
+    activeTitle: (name: string) => `Paket ${name} sudah aktif`,
+    activeText: "Langganan Anda sudah terkonfirmasi dan siap dipakai untuk latihan wawancara.",
+    activePlan: "Paket aktif",
+    validUntil: "Berlaku sampai",
+    activeWord: "Aktif",
+    startPractice: "Mulai latihan",
+    seePlans: "Lihat halaman paket",
+    activating: "Mengaktifkan paket",
+    receivedTitle: "Pembayaran diterima, menunggu konfirmasi server",
+    receivedText: (name: string) => `Kami sedang menunggu konfirmasi resmi dari Midtrans untuk mengaktifkan paket ${name}.`,
+    slow: "Konfirmasi server membutuhkan waktu sedikit lebih lama. Anda bisa memeriksa status paket kembali atau melihat halaman paket Anda.",
+    toPractice: "Ke halaman latihan",
+    failedBadge: "Pembayaran gagal",
+    failedTitle: "Pembayaran belum berhasil",
+    failedText: "Paket Anda tidak berubah dan tidak ada biaya yang ditarik.",
+    retry: "Coba bayar lagi",
+    other: "Pilih paket lain",
+  },
+  en: {
+    stepsLabel: "Payment steps",
+    step1: "1. Choose a plan",
+    step2: "2. Payment",
+    step3: "3. Confirmation",
+    badUrl: "The Midtrans payment address is not valid. Try again in a moment.",
+    notActive: "Your plan is not active yet. If you just paid, wait a moment, then check again.",
+    note: "Payment",
+    noteSandbox: "Sandbox payment",
+    sandbox: "Sandbox mode",
+    sandboxText: "This transaction uses the Midtrans sandbox for testing. No real money is taken.",
+    choose: "Choose a plan first",
+    chooseText: "Choose a paid plan before you continue to payment.",
+    backToPlans: "Back to the plans",
+    summary: "Payment summary",
+    summaryText: "Check the plan details before you continue to pay with Midtrans.",
+    plan: "Plan",
+    price: "Price",
+    length: "Active for",
+    account: "Account",
+    accountFallback: "EchoCV account",
+    method: "Payment method",
+    methodValue: "Midtrans (QRIS, virtual account, e-wallet, card)",
+    stillActive: (name: string, until: string | null) =>
+      `Your ${name} plan is still active${until ? ` until ${until}` : ""}. The new plan's time is added once the payment is confirmed.`,
+    closed: "The payment window was closed before it finished. You can open it again or finish through the Midtrans link.",
+    reopen: "Open the payment window again",
+    openMidtrans: "Open the Midtrans payment page",
+    preparing: "Preparing the payment…",
+    pay: "Pay with Midtrans",
+    waitingBadge: "Waiting for payment",
+    waitingTitle: "Waiting for payment confirmation",
+    waitingText: "Finish your payment in Midtrans. This page checks the plan activation automatically.",
+    orderNumber: "Order number",
+    checkingServer: "Checking the server for confirmation…",
+    pollStopped: "Automatic checking has paused. If you have already paid, press the check status button below.",
+    checking: "Checking status…",
+    check: "Check plan status",
+    backToPlan: "Back to plans",
+    paid: "Payment successful",
+    activeTitle: (name: string) => `Your ${name} plan is active`,
+    activeText: "Your subscription is confirmed and ready for interview practice.",
+    activePlan: "Active plan",
+    validUntil: "Valid until",
+    activeWord: "Active",
+    startPractice: "Start practising",
+    seePlans: "See the plans page",
+    activating: "Activating the plan",
+    receivedTitle: "Payment received, waiting for the server to confirm",
+    receivedText: (name: string) => `We are waiting for the official confirmation from Midtrans to activate the ${name} plan.`,
+    slow: "The server confirmation is taking a little longer. You can check the plan status again or open your plans page.",
+    toPractice: "Go to practice",
+    failedBadge: "Payment failed",
+    failedTitle: "The payment did not go through",
+    failedText: "Your plan has not changed and nothing was charged.",
+    retry: "Try paying again",
+    other: "Choose another plan",
+  },
+});
 
 type SnapCallbacks = {
   onSuccess?: () => void;
@@ -131,9 +253,10 @@ function CheckoutSteps({
   const step2Active = hasPlan && !step2Done;
   const step3Done = hasPlan && stage === "success" && webhookConfirmed;
   const step3Active = hasPlan && stage === "success" && !webhookConfirmed;
+  const t = COPY[useLocale()];
 
   return (
-    <nav aria-label="Tahap pembayaran">
+    <nav aria-label={t.stepsLabel}>
       <ol className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <li>
           <Link
@@ -145,7 +268,7 @@ function CheckoutSteps({
             }`}
           >
             {hasPlan && <Image src="/icons/check.svg" alt="" width={16} height={16} />}
-            <span>1. Pilih paket</span>
+            <span>{t.step1}</span>
           </Link>
         </li>
         <li
@@ -159,7 +282,7 @@ function CheckoutSteps({
           }`}
         >
           {step2Done && <Image src="/icons/check.svg" alt="" width={16} height={16} />}
-          <span>2. Pembayaran</span>
+          <span>{t.step2}</span>
         </li>
         <li
           aria-current={step3Active ? "step" : undefined}
@@ -172,7 +295,7 @@ function CheckoutSteps({
           }`}
         >
           {step3Done && <Image src="/icons/check.svg" alt="" width={16} height={16} />}
-          <span>3. Konfirmasi</span>
+          <span>{t.step3}</span>
         </li>
       </ol>
     </nav>
@@ -198,7 +321,10 @@ export function CheckoutFlow({
   clientKey: string | null;
   isProduction: boolean;
 }) {
-  const selectedPlan = findPlan(plans, selectedPlanId);
+  const locale = useLocale();
+  const t = COPY[locale];
+  const localPlans = localizePlans(plans, locale);
+  const selectedPlan = findPlan(localPlans, selectedPlanId);
   const paidPlanId: PaidPlanId | null =
     selectedPlan && isPaidPlanId(selectedPlan.id) ? selectedPlan.id : null;
 
@@ -240,7 +366,7 @@ export function CheckoutFlow({
 
     const runPoll = async () => {
       attempts += 1;
-      const result = await fetchCurrentPlan();
+      const result = await fetchCurrentPlan(fetch, locale);
       if (cancelled) return;
       if (result.ok) {
         setActivePlan(result.plan);
@@ -265,7 +391,7 @@ export function CheckoutFlow({
       cancelled = true;
       if (timerId !== undefined) window.clearTimeout(timerId);
     };
-  }, [paidPlanId, stage, webhookConfirmed, pollExhausted]);
+  }, [paidPlanId, stage, webhookConfirmed, pollExhausted, locale]);
 
   function openSnapPopup(nextOrder: CheckoutOrder): boolean {
     if (!window.snap || typeof window.snap.pay !== "function") return false;
@@ -301,7 +427,7 @@ export function CheckoutFlow({
 
   function fallbackToHostedCheckout(nextOrder: CheckoutOrder) {
     if (!isMidtransUrl(nextOrder.redirect_url)) {
-      setErrorMessage("Alamat pembayaran Midtrans tidak valid. Coba lagi sebentar lagi.");
+      setErrorMessage(t.badUrl);
       return;
     }
     const popup = window.open(nextOrder.redirect_url, "_blank", "noopener,noreferrer");
@@ -327,7 +453,7 @@ export function CheckoutFlow({
     baselineRef.current = activePlan;
     saveCheckoutBaseline(paidPlanId, activePlan);
 
-    const result = await createCheckout(paidPlanId);
+    const result = await createCheckout(paidPlanId, fetch, locale);
     if (!result.ok) {
       setLoadingCheckout(false);
       setErrorMessage(result.message);
@@ -361,7 +487,7 @@ export function CheckoutFlow({
     if (!paidPlanId || checkingStatus) return;
     setCheckingStatus(true);
     setStatusFeedback(null);
-    const result = await fetchCurrentPlan();
+    const result = await fetchCurrentPlan(fetch, locale);
     setCheckingStatus(false);
     if (!result.ok) {
       setStatusFeedback(result.message);
@@ -375,7 +501,7 @@ export function CheckoutFlow({
       setStage("success");
       return;
     }
-    setStatusFeedback("Paket belum aktif. Jika Anda baru saja membayar, tunggu sebentar lalu periksa lagi.");
+    setStatusFeedback(t.notActive);
   }
 
   function handleRetry() {
@@ -389,51 +515,47 @@ export function CheckoutFlow({
     setStage("review");
   }
 
-  const activeName = findPlan(plans, activePlan.plan_id)?.name ?? activePlan.plan_id;
-  const activeEndsText = formatPlanDate(activePlan.ends_at);
+  const activeName = findPlan(localPlans, activePlan.plan_id)?.name ?? activePlan.plan_id;
+  const activeEndsText = formatPlanDate(activePlan.ends_at, locale);
   const verifiedRedirectUrl = order && isMidtransUrl(order.redirect_url) ? order.redirect_url : null;
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <TopBar note={isProduction ? "Pembayaran" : "Pembayaran sandbox"} />
+      <TopBar note={isProduction ? t.note : t.noteSandbox} language="profile" />
       <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-8 px-4 pt-8 pb-16 md:px-12 md:pt-12">
         <CheckoutSteps hasPlan={Boolean(selectedPlan && paidPlanId)} stage={stage} webhookConfirmed={webhookConfirmed} />
 
         {!isProduction && (
           <div className="text-body-sm flex flex-wrap items-center gap-3 border-t border-border-default pt-4 text-ink-secondary">
-            <Badge tone="neutral">Mode sandbox</Badge>
-            <span>Transaksi ini memakai Midtrans sandbox untuk uji coba. Tidak ada uang sungguhan yang ditarik.</span>
+            <Badge tone="neutral">{t.sandbox}</Badge>
+            <span>{t.sandboxText}</span>
           </div>
         )}
 
         {!selectedPlan || !paidPlanId ? (
           <section className="flex flex-col gap-6 border-t border-ink-primary pt-6">
-            <h1 className="text-h1">Pilih paket terlebih dahulu</h1>
-            <p className="text-body text-ink-secondary">
-              Pilih paket berbayar dulu sebelum melanjutkan pembayaran.
-            </p>
+            <h1 className="text-h1">{t.choose}</h1>
+            <p className="text-body text-ink-secondary">{t.chooseText}</p>
             <div>
               <Link href="/plans" className={buttonVariants()}>
-                Kembali ke daftar paket
+                {t.backToPlans}
               </Link>
             </div>
           </section>
         ) : stage === "review" ? (
           <section className="flex flex-col gap-6 border-t border-ink-primary pt-6">
             <header className="flex flex-col gap-2">
-              <h1 className="text-h1">Ringkasan pembayaran</h1>
-              <p className="text-body text-ink-secondary">
-                Periksa rincian paket sebelum melanjutkan pembayaran di Midtrans.
-              </p>
+              <h1 className="text-h1">{t.summary}</h1>
+              <p className="text-body text-ink-secondary">{t.summaryText}</p>
             </header>
 
             <dl className="border-t border-border-default">
               <div className="flex flex-col gap-1 border-b border-border-default py-4 sm:flex-row sm:items-baseline sm:justify-between">
-                <dt className="text-label text-ink-secondary">Paket</dt>
+                <dt className="text-label text-ink-secondary">{t.plan}</dt>
                 <dd className="text-body font-medium text-ink-primary">{selectedPlan.name}</dd>
               </div>
               <div className="flex flex-col gap-1 border-b border-border-default py-4 sm:flex-row sm:items-baseline sm:justify-between">
-                <dt className="text-label text-ink-secondary">Harga</dt>
+                <dt className="text-label text-ink-secondary">{t.price}</dt>
                 <dd className="flex flex-wrap items-baseline gap-2">
                   <span className="font-display text-[28px] leading-[34px] tabular-nums text-ink-primary">
                     {selectedPlan.price}
@@ -442,25 +564,24 @@ export function CheckoutFlow({
                 </dd>
               </div>
               <div className="flex flex-col gap-1 border-b border-border-default py-4 sm:flex-row sm:items-baseline sm:justify-between">
-                <dt className="text-label text-ink-secondary">Masa aktif</dt>
+                <dt className="text-label text-ink-secondary">{t.length}</dt>
                 <dd className="text-body text-ink-primary">
-                  {selectedPlan.durationDays ? formatDurationLength(selectedPlan.durationDays) : selectedPlan.period}
+                  {selectedPlan.durationDays ? formatDurationLength(selectedPlan.durationDays, locale) : selectedPlan.period}
                 </dd>
               </div>
               <div className="flex flex-col gap-1 border-b border-border-default py-4 sm:flex-row sm:items-baseline sm:justify-between">
-                <dt className="text-label text-ink-secondary">Akun</dt>
-                <dd className="text-body break-all text-ink-primary">{email || "Akun EchoCV"}</dd>
+                <dt className="text-label text-ink-secondary">{t.account}</dt>
+                <dd className="text-body break-all text-ink-primary">{email || t.accountFallback}</dd>
               </div>
               <div className="flex flex-col gap-1 border-b border-border-default py-4 sm:flex-row sm:items-baseline sm:justify-between">
-                <dt className="text-label text-ink-secondary">Metode pembayaran</dt>
-                <dd className="text-body text-ink-primary">Midtrans (QRIS, virtual account, e-wallet, kartu)</dd>
+                <dt className="text-label text-ink-secondary">{t.method}</dt>
+                <dd className="text-body text-ink-primary">{t.methodValue}</dd>
               </div>
             </dl>
 
             {activePlan.plan_id !== "free" && (
               <p className="text-body-sm border-l-2 border-surface-accent bg-surface-accent-subtle px-4 py-3 text-ink-primary">
-                Paket {activeName} Anda masih aktif{activeEndsText ? ` sampai ${activeEndsText}` : ""}. Masa aktif
-                paket baru akan ditambahkan setelah pembayaran terkonfirmasi.
+                {t.stillActive(activeName, activeEndsText)}
               </p>
             )}
 
@@ -473,7 +594,7 @@ export function CheckoutFlow({
 
             {snapClosed && (
               <div role="status" className="text-body-sm flex flex-col gap-3 border-t border-border-default pt-4 text-ink-secondary">
-                <p>Jendela pembayaran ditutup sebelum selesai. Anda dapat membukanya kembali atau menyelesaikan lewat tautan Midtrans.</p>
+                <p>{t.closed}</p>
                 <div className="flex flex-wrap items-center gap-3">
                   {order && clientKey && (
                     <button
@@ -481,7 +602,7 @@ export function CheckoutFlow({
                       onClick={handleReopenSnap}
                       className={buttonVariants({ variant: "outline" })}
                     >
-                      Buka lagi jendela pembayaran
+                      {t.reopen}
                     </button>
                   )}
                   {verifiedRedirectUrl && (
@@ -491,7 +612,7 @@ export function CheckoutFlow({
                       rel="noopener noreferrer"
                       className={buttonVariants({ variant: "outline" })}
                     >
-                      Buka halaman pembayaran Midtrans
+                      {t.openMidtrans}
                     </a>
                   )}
                 </div>
@@ -505,41 +626,39 @@ export function CheckoutFlow({
                 onClick={handlePay}
                 className={buttonVariants()}
               >
-                {loadingCheckout ? "Menyiapkan pembayaran…" : "Bayar dengan Midtrans"}
+                {loadingCheckout ? t.preparing : t.pay}
                 <Image src="/icons/arrow-right.svg" alt="" width={20} height={20} />
               </button>
               <Link href="/plans" className={buttonVariants({ variant: "outline" })}>
-                Kembali ke daftar paket
+                {t.backToPlans}
               </Link>
             </div>
           </section>
         ) : stage === "pending" ? (
           <section className="flex flex-col gap-6 border-t border-ink-primary pt-6">
             <div className="flex flex-col items-start gap-3">
-              <Badge tone="warning">Menunggu pembayaran</Badge>
-              <h1 className="text-h1">Menunggu konfirmasi pembayaran</h1>
-              <p className="text-body text-ink-secondary">
-                Selesaikan pembayaran Anda di Midtrans. Halaman ini memeriksa status aktivasi paket secara otomatis.
-              </p>
+              <Badge tone="warning">{t.waitingBadge}</Badge>
+              <h1 className="text-h1">{t.waitingTitle}</h1>
+              <p className="text-body text-ink-secondary">{t.waitingText}</p>
             </div>
 
             {orderId && (
               <p className="text-body-sm text-ink-secondary">
-                Nomor pesanan:{" "}
+                {t.orderNumber}:{" "}
                 <span className="font-mono break-all text-ink-primary">{orderId}</span>
               </p>
             )}
 
             {!pollExhausted ? (
               <div className="flex flex-col gap-2">
-                <ProgressBar label="Menunggu konfirmasi pembayaran" value={estimate(elapsedMs, 60_000)} />
+                <ProgressBar label={t.waitingTitle} value={estimate(elapsedMs, 60_000)} />
                 <p role="status" className="text-body-sm text-ink-secondary">
-                  Memeriksa konfirmasi dari server…
+                  {t.checkingServer}
                 </p>
               </div>
             ) : (
               <p role="status" className="text-body-sm text-ink-secondary">
-                Pemeriksaan otomatis berhenti sementara. Jika Anda sudah membayar, tekan tombol periksa status di bawah.
+                {t.pollStopped}
               </p>
             )}
 
@@ -556,7 +675,7 @@ export function CheckoutFlow({
                 onClick={handleManualCheck}
                 className={buttonVariants()}
               >
-                {checkingStatus ? "Memeriksa status…" : "Periksa status paket"}
+                {checkingStatus ? t.checking : t.check}
               </button>
               {verifiedRedirectUrl && (
                 <a
@@ -565,11 +684,11 @@ export function CheckoutFlow({
                   rel="noopener noreferrer"
                   className={buttonVariants({ variant: "outline" })}
                 >
-                  Buka halaman pembayaran Midtrans
+                  {t.openMidtrans}
                 </a>
               )}
               <Link href="/plans" className={buttonVariants({ variant: "outline" })}>
-                Kembali ke paket
+                {t.backToPlan}
               </Link>
             </div>
           </section>
@@ -577,25 +696,23 @@ export function CheckoutFlow({
           webhookConfirmed ? (
             <section className="flex flex-col gap-6 border-t border-ink-primary pt-6">
               <div className="flex flex-col items-start gap-3">
-                <Badge tone="success">Pembayaran berhasil</Badge>
-                <h1 className="text-h1">Paket {selectedPlan.name} sudah aktif</h1>
-                <p className="text-body text-ink-secondary">
-                  Langganan Anda sudah terkonfirmasi dan siap dipakai untuk latihan wawancara.
-                </p>
+                <Badge tone="success">{t.paid}</Badge>
+                <h1 className="text-h1">{t.activeTitle(selectedPlan.name)}</h1>
+                <p className="text-body text-ink-secondary">{t.activeText}</p>
               </div>
 
               <dl className="border-t border-border-default">
                 <div className="flex flex-col gap-1 border-b border-border-default py-4 sm:flex-row sm:items-baseline sm:justify-between">
-                  <dt className="text-label text-ink-secondary">Paket aktif</dt>
+                  <dt className="text-label text-ink-secondary">{t.activePlan}</dt>
                   <dd className="text-body font-medium text-ink-primary">{selectedPlan.name}</dd>
                 </div>
                 <div className="flex flex-col gap-1 border-b border-border-default py-4 sm:flex-row sm:items-baseline sm:justify-between">
-                  <dt className="text-label text-ink-secondary">Berlaku sampai</dt>
-                  <dd className="text-body text-ink-primary">{activeEndsText ?? "Aktif"}</dd>
+                  <dt className="text-label text-ink-secondary">{t.validUntil}</dt>
+                  <dd className="text-body text-ink-primary">{activeEndsText ?? t.activeWord}</dd>
                 </div>
                 {orderId && (
                   <div className="flex flex-col gap-1 border-b border-border-default py-4 sm:flex-row sm:items-baseline sm:justify-between">
-                    <dt className="text-label text-ink-secondary">Nomor pesanan</dt>
+                    <dt className="text-label text-ink-secondary">{t.orderNumber}</dt>
                     <dd className="text-body-sm font-mono break-all text-ink-primary">{orderId}</dd>
                   </div>
                 )}
@@ -603,38 +720,37 @@ export function CheckoutFlow({
 
               <div className="flex flex-wrap items-center gap-4 pt-2">
                 <Link href="/practice" className={buttonVariants()}>
-                  Mulai latihan
+                  {t.startPractice}
                   <Image src="/icons/arrow-right.svg" alt="" width={20} height={20} />
                 </Link>
                 <Link href="/plans" className={buttonVariants({ variant: "outline" })}>
-                  Lihat halaman paket
+                  {t.seePlans}
                 </Link>
               </div>
             </section>
           ) : (
             <section className="flex flex-col gap-6 border-t border-ink-primary pt-6">
               <div className="flex flex-col items-start gap-3">
-                <Badge tone="accent">Mengaktifkan paket</Badge>
-                <h1 className="text-h1">Pembayaran diterima, menunggu konfirmasi server</h1>
+                <Badge tone="accent">{t.activating}</Badge>
+                <h1 className="text-h1">{t.receivedTitle}</h1>
               </div>
 
               {!pollExhausted ? (
                 <div className="flex flex-col gap-3">
                   <p className="text-body text-ink-secondary">
-                    Kami sedang menunggu konfirmasi resmi dari Midtrans untuk mengaktifkan paket {selectedPlan.name}.
+                    {t.receivedText(selectedPlan.name)}
                   </p>
-                  <ProgressBar label="Mengaktifkan paket" value={estimate(elapsedMs, 15_000)} />
+                  <ProgressBar label={t.activating} value={estimate(elapsedMs, 15_000)} />
                 </div>
               ) : (
                 <p role="status" className="text-body text-ink-secondary">
-                  Konfirmasi server membutuhkan waktu sedikit lebih lama. Anda bisa memeriksa status paket kembali
-                  atau melihat halaman paket Anda.
+                  {t.slow}
                 </p>
               )}
 
               {orderId && (
                 <p className="text-body-sm text-ink-secondary">
-                  Nomor pesanan:{" "}
+                  {t.orderNumber}:{" "}
                   <span className="font-mono break-all text-ink-primary">{orderId}</span>
                 </p>
               )}
@@ -652,14 +768,14 @@ export function CheckoutFlow({
                   onClick={handleManualCheck}
                   className={buttonVariants()}
                 >
-                  {checkingStatus ? "Memeriksa status…" : "Periksa status paket"}
+                  {checkingStatus ? t.checking : t.check}
                 </button>
                 <Link href="/plans" className={buttonVariants({ variant: "outline" })}>
-                  Lihat halaman paket
+                  {t.seePlans}
                 </Link>
                 {pollExhausted && (
                   <Link href="/practice" className={buttonVariants({ variant: "outline" })}>
-                    Ke halaman latihan
+                    {t.toPractice}
                   </Link>
                 )}
               </div>
@@ -668,27 +784,26 @@ export function CheckoutFlow({
         ) : (
           <section className="flex flex-col gap-6 border-t border-ink-primary pt-6">
             <div className="flex flex-col items-start gap-3">
-              <Badge tone="danger">Pembayaran gagal</Badge>
-              <h1 className="text-h1">Pembayaran belum berhasil</h1>
-              <p className="text-body text-ink-secondary">
-                Paket Anda tidak berubah dan tidak ada biaya yang ditarik.
-              </p>
+              <Badge tone="danger">{t.failedBadge}</Badge>
+              <h1 className="text-h1">{t.failedTitle}</h1>
+              <p className="text-body text-ink-secondary">{t.failedText}</p>
             </div>
 
             {orderId && (
               <p className="text-body-sm text-ink-secondary">
-                Nomor pesanan:{" "}
+                {t.orderNumber}:{" "}
                 <span className="font-mono break-all text-ink-primary">{orderId}</span>
               </p>
             )}
 
             <div className="flex flex-wrap items-center gap-4 pt-2">
               <button type="button" onClick={handleRetry} className={buttonVariants()}>
-                Coba bayar lagi
+                {t.retry}
               </button>
               <Link href="/plans" className={buttonVariants({ variant: "outline" })}>
-                Pilih paket lain
+                {t.other}
               </Link>
+
             </div>
           </section>
         )}

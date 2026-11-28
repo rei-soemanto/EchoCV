@@ -1,9 +1,19 @@
 import bank from "../../../../../shared/questions/bank.json";
 
+import { getLocale } from "@/lib/i18n/server";
 import { quickStartExplanation } from "@/lib/practice/setup";
 import { createClient } from "@/lib/supabase/server";
 
 import { SetupForm } from "./setup-form";
+
+const COPY = {
+  id: { title: "Atur sesi latihan", bestFor: "Cocok untuk" },
+  en: { title: "Set up a practice session", bestFor: "Best for" },
+};
+
+export async function generateMetadata() {
+  return { title: `${COPY[await getLocale()].title} · EchoCV` };
+}
 
 export default async function PracticePage(props: PageProps<"/practice">) {
   const quick = (await props.searchParams).quick !== undefined;
@@ -14,16 +24,20 @@ export default async function PracticePage(props: PageProps<"/practice">) {
     .select("preferred_language")
     .eq("id", auth.user?.id ?? "")
     .maybeSingle();
+  const locale = await getLocale();
+  const t = COPY[locale];
   const { roles, levels, question_sets } = bank.enums;
-  const quickCopy = quick ? quickStartExplanation("id") : null;
+  const quickCopy = quick ? quickStartExplanation(locale) : null;
   return (
     <div className="flex flex-col gap-10">
       <header className="flex flex-col gap-2">
-        <h1 className="text-h1">{quickCopy ? quickCopy.label : "Atur sesi latihan"}</h1>
+        <h1 className="text-h1">{quickCopy ? quickCopy.label : t.title}</h1>
         {quickCopy && (
           <>
             <p className="text-body max-w-2xl text-ink-secondary">{quickCopy.description}</p>
-            <p className="text-body-sm max-w-2xl text-ink-secondary">Cocok untuk: {quickCopy.best_for}</p>
+            <p className="text-body-sm max-w-2xl text-ink-secondary">
+              {t.bestFor}: {quickCopy.best_for}
+            </p>
           </>
         )}
       </header>

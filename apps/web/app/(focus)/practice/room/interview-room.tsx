@@ -13,6 +13,8 @@ import { startAudioRecorder } from "@/lib/media";
 import { completeUpload, type SubmitResult, submitAnswer, type UploadTicket } from "@/lib/practice/answer-upload";
 import { finishSession } from "@/lib/practice/finish-session";
 import { formatClock, hintText, isGuideSeen, markGuideSeen } from "@/lib/practice/room";
+import { useLocale } from "@/lib/i18n/client";
+import { defineCopy } from "@/lib/i18n/locale";
 import { createClient } from "@/lib/supabase/client";
 import { AnswerTracker, type VisualMetrics } from "@/lib/vision/answer-tracker";
 import { BehaviourTracker } from "@/lib/vision/behaviour-tracker";
@@ -32,10 +34,132 @@ type Phase =
   | "recording"
   | "sending"
   | "skipping"
+  | "review"
   | "retry"
   | "rerecord"
   | "finishing"
   | "finish_failed";
+
+const COPY = defineCopy({
+  id: {
+    recordFailed: "Perekaman tidak bisa dimulai. Periksa mikrofon, lalu coba lagi.",
+    finishFailed: "Sesi belum bisa diselesaikan. Periksa koneksi internet, lalu coba lagi.",
+    notSaved: "Rekaman tidak tersimpan. Silakan rekam ulang jawaban Anda.",
+    skipFailed: "Pertanyaan belum bisa dilewati. Periksa koneksi internet, lalu coba lagi.",
+    preparingRoom: "Menyiapkan ruang wawancara…",
+    calibrateFirst: "Kalibrasi dulu",
+    calibrateText: (seconds: number) =>
+      `Ruang wawancara memakai hasil kalibrasi ${seconds} detik untuk menilai kontak mata. Kalibrasi tidak ditemukan di tab ini.`,
+    toCalibration: "Ke kalibrasi",
+    devicesTitle: "Kamera atau mikrofon belum siap",
+    devicesText: "Periksa izin kamera dan mikrofon di browser, lalu buka kalibrasi lagi.",
+    checkDevices: "Periksa perangkat",
+    prep: "Persiapan",
+    recording: "Merekam",
+    analysing: "Menganalisis",
+    paused: "Jeda",
+    micLevel: "Level suara mikrofon",
+    prepLeft: "Sisa waktu persiapan",
+    answerLength: "Lama jawaban",
+    questionOf: (n: number, total: number) => `Pertanyaan ${n} dari ${total}`,
+    beforeStart: "Sebelum mulai",
+    almostDone: "Hampir selesai",
+    question: (n: number) => `Pertanyaan ${n}`,
+    howItWorks: "Cara kerja ruang wawancara",
+    skippedTitle: "Ada pertanyaan yang Anda lewati",
+    allAnswered: "Semua pertanyaan sudah dijawab.",
+    reviewText: "Jawab sekarang jika sudah siap, atau selesaikan sesi. Pertanyaan yang dilewati tidak dinilai.",
+    answerNow: "Jawab sekarang",
+    guide1: (seconds: number) => `Anda punya ${seconds} detik untuk bersiap, lalu perekaman mulai sendiri. Tekan `,
+    guide1b: " jika sudah siap lebih cepat.",
+    guide2: (minutes: number) => `Jawab sampai ${minutes} menit sambil melihat kamera, lalu tekan `,
+    guide3a: " bisa dipakai sekali per pertanyaan. ",
+    guide3b: " melanjutkan tanpa jawaban; Anda bisa kembali menjawabnya sebelum sesi selesai.",
+    guide4: "Video dianalisis di perangkat ini. Hanya suara dan angka hasil analisis yang dikirim.",
+    prepText: "Tarik napas, lalu jawab dengan urutan: Situasi, Tugas, Aksi, Hasil. Perekaman mulai otomatis saat hitungan selesai.",
+    recordText: (minutes: number) => `Jawab dengan tenang. Perekaman berhenti otomatis setelah ${minutes} menit.`,
+    preparingCamera: "Menyiapkan kamera dan analisis…",
+    notice: "Perhatikan",
+    good: "Bagus",
+    goodText: "Kontak mata dan postur Anda baik.",
+    finishing: "Menyelesaikan sesi latihan…",
+    analysingAnswer: "Menganalisis jawaban Anda…",
+    finishingText: "Menyusun ringkasan akhir sesi dan membuka halaman laporan evaluasi. Mohon tunggu sebentar.",
+    sendingText: "Audio jawaban dan metrik visual sedang dikirim ke layanan analisis AI. Jangan menutup tab browser ini.",
+    skipping: "Melewati pertanyaan…",
+    noFace: "Analisis wajah tidak berjalan di browser ini, jadi kontak mata tidak dinilai. Jawaban tetap dianalisis dari suara.",
+    noPosture: "Analisis postur tidak berjalan di browser ini, jadi postur tidak dinilai.",
+    preview: "Pratinjau kamera",
+    understood: "Saya mengerti, mulai",
+    startAnswer: "Mulai menjawab",
+    analysingShort: "Menganalisis…",
+    finishAnswer: "Selesai dan analisis",
+    resend: "Coba kirim lagi",
+    rerecord: "Rekam ulang",
+    finish: "Selesaikan sesi",
+    skip: "Lewati pertanyaan",
+    restart: "Ulangi jawaban",
+  },
+  en: {
+    recordFailed: "Recording could not start. Check your microphone, then try again.",
+    finishFailed: "The session could not be finished. Check your internet connection, then try again.",
+    notSaved: "The recording was not saved. Please record your answer again.",
+    skipFailed: "The question could not be skipped. Check your internet connection, then try again.",
+    preparingRoom: "Preparing the interview room…",
+    calibrateFirst: "Calibrate first",
+    calibrateText: (seconds: number) =>
+      `The interview room uses your ${seconds}-second calibration to judge eye contact. No calibration was found in this tab.`,
+    toCalibration: "Go to calibration",
+    devicesTitle: "The camera or microphone is not ready",
+    devicesText: "Check the camera and microphone permissions in your browser, then open calibration again.",
+    checkDevices: "Check devices",
+    prep: "Preparing",
+    recording: "Recording",
+    analysing: "Analysing",
+    paused: "Paused",
+    micLevel: "Microphone level",
+    prepLeft: "Preparation time left",
+    answerLength: "Answer length",
+    questionOf: (n: number, total: number) => `Question ${n} of ${total}`,
+    beforeStart: "Before you start",
+    almostDone: "Almost done",
+    question: (n: number) => `Question ${n}`,
+    howItWorks: "How the interview room works",
+    skippedTitle: "You skipped some questions",
+    allAnswered: "All questions are answered.",
+    reviewText: "Answer them now if you are ready, or finish the session. Skipped questions are not scored.",
+    answerNow: "Answer now",
+    guide1: (seconds: number) => `You have ${seconds} seconds to prepare, then recording starts by itself. Press `,
+    guide1b: " if you are ready sooner.",
+    guide2: (minutes: number) => `Answer for up to ${minutes} minutes while looking at the camera, then press `,
+    guide3a: " can be used once per question. ",
+    guide3b: " moves on without an answer; you can come back to it before the session ends.",
+    guide4: "Your video is analysed on this device. Only your voice and the analysis numbers are sent.",
+    prepText: "Take a breath, then answer in this order: Situation, Task, Action, Result. Recording starts when the countdown ends.",
+    recordText: (minutes: number) => `Answer calmly. Recording stops by itself after ${minutes} minutes.`,
+    preparingCamera: "Preparing the camera and analysis…",
+    notice: "Notice",
+    good: "Good",
+    goodText: "Your eye contact and posture look good.",
+    finishing: "Finishing the practice session…",
+    analysingAnswer: "Analysing your answer…",
+    finishingText: "Putting together the session summary and opening your report. Please wait a moment.",
+    sendingText: "Your answer audio and visual metrics are being sent to the AI analysis service. Do not close this browser tab.",
+    skipping: "Skipping the question…",
+    noFace: "Face analysis does not run in this browser, so eye contact is not scored. Your answer is still analysed from your voice.",
+    noPosture: "Posture analysis does not run in this browser, so posture is not scored.",
+    preview: "Camera preview",
+    understood: "Got it, start",
+    startAnswer: "Start answering",
+    analysingShort: "Analysing…",
+    finishAnswer: "Finish and analyse",
+    resend: "Try sending again",
+    rerecord: "Record again",
+    finish: "Finish the session",
+    skip: "Skip question",
+    restart: "Restart answer",
+  },
+});
 
 const PREP_MS = sessionSettings.prepSeconds * 1000;
 const MAX_MS = sessionSettings.maxAnswerSeconds * 1000;
@@ -45,14 +169,20 @@ export function InterviewRoom({
   sessionId,
   questions,
   startAt,
+  initialHandled,
+  initialSkipped,
 }: {
   sessionId: string;
   questions: Question[];
   startAt: number;
+  initialHandled: number[];
+  initialSkipped: number[];
 }) {
   const router = useRouter();
   const { videoRef, stream, status, hasCamera, hasMic, level } = useMediaCapture();
   const [baseline, setBaseline] = useState<Baseline | null | undefined>(undefined);
+  const locale = useLocale();
+  const copy = COPY[locale];
   const [index, setIndex] = useState(startAt);
   const [phase, setPhase] = useState<Phase>("loading");
   const [now, setNow] = useState(0);
@@ -60,6 +190,8 @@ export function InterviewRoom({
   const [hints, setHints] = useState<string[]>([]);
   const [message, setMessage] = useState<string | null>(null);
   const [restarted, setRestarted] = useState<Set<number>>(new Set());
+  const [handled, setHandled] = useState<Set<number>>(() => new Set(initialHandled));
+  const [skipped, setSkipped] = useState<Set<number>>(() => new Set(initialSkipped));
   const [notices, setNotices] = useState<{ face: boolean; posture: boolean } | null>(null);
 
   const models = useRef<{ face: FaceModel | null; posture: PostureModels | null } | null>(null);
@@ -144,7 +276,7 @@ export function InterviewRoom({
       recorder = startAudioRecorder(stream);
     } catch {
       stops.forEach((stop) => stop());
-      setMessage("Perekaman tidak bisa dimulai. Periksa mikrofon, lalu coba lagi.");
+      setMessage(copy.recordFailed);
       return go("rerecord");
     }
     setMessage(null);
@@ -157,26 +289,52 @@ export function InterviewRoom({
     };
     setHints([]);
     go("recording");
-  }, [baseline, go, stream, videoRef]);
+  }, [baseline, copy, go, stream, videoRef]);
 
   const finish = useCallback(async () => {
     go("finishing");
     setMessage(null);
     if (await finishSession(sessionId)) return router.push(`/report/${sessionId}`);
-    setMessage("Sesi belum bisa diselesaikan. Periksa koneksi internet, lalu coba lagi.");
+    setMessage(copy.finishFailed);
     go("finish_failed");
-  }, [go, router, sessionId]);
+  }, [copy, go, router, sessionId]);
 
-  const nextQuestion = useCallback(() => {
-    pending.current = null;
-    setMessage(null);
-    setIndex(index + 1);
-    if (index + 1 < questions.length) go("prep");
-    else void finish();
-  }, [finish, go, index, questions.length]);
+  const nextQuestion = useCallback(
+    (outcome: "answered" | "skipped") => {
+      pending.current = null;
+      setMessage(null);
+      const nowHandled = new Set(handled).add(index);
+      const nowSkipped = new Set(skipped);
+      if (outcome === "skipped") nowSkipped.add(index);
+      else nowSkipped.delete(index);
+      setHandled(nowHandled);
+      setSkipped(nowSkipped);
+      const next = questions.findIndex((_, i) => i > index && !nowHandled.has(i));
+      if (next !== -1) {
+        setIndex(next);
+        go("prep");
+      } else if (nowSkipped.size) {
+        setIndex(questions.length);
+        go("review");
+      } else {
+        setIndex(questions.length);
+        void finish();
+      }
+    },
+    [finish, go, handled, index, questions, skipped],
+  );
+
+  const revisit = useCallback(
+    (i: number) => {
+      setMessage(null);
+      setIndex(i);
+      go("prep");
+    },
+    [go],
+  );
 
   const handle = useCallback((result: SubmitResult) => {
-    if (result.ok) return nextQuestion();
+    if (result.ok) return nextQuestion("answered");
     if (pending.current) pending.current.ticket = result.ticket;
     setMessage(result.message);
     go(result.next);
@@ -187,7 +345,7 @@ export function InterviewRoom({
     go("sending");
     const done = await endTake(true);
     if (!done) {
-      setMessage("Rekaman tidak tersimpan. Silakan rekam ulang jawaban Anda.");
+      setMessage(copy.notSaved);
       return go("rerecord");
     }
     pending.current = { ...done };
@@ -195,21 +353,25 @@ export function InterviewRoom({
       { sessionQuestionId: question.id, audio: done.audio, metrics: done.metrics },
       async (ticket, audio, contentType) =>
         sb().storage.from(ticket.bucket).uploadToSignedUrl(ticket.path, ticket.token, audio, { contentType }),
+      fetch,
+      locale,
     ));
-  }, [endTake, go, handle, question]);
+  }, [copy, endTake, go, handle, locale, question]);
 
   const resend = useCallback(async () => {
     const p = pending.current;
     if (!p) return;
     go("sending");
     handle(p.ticket
-      ? await completeUpload(p.ticket, p.metrics)
+      ? await completeUpload(p.ticket, p.metrics, fetch, locale)
       : await submitAnswer(
           { sessionQuestionId: question.id, audio: p.audio, metrics: p.metrics },
           async (ticket, audio, contentType) =>
             sb().storage.from(ticket.bucket).uploadToSignedUrl(ticket.path, ticket.token, audio, { contentType }),
+          fetch,
+          locale,
         ));
-  }, [go, handle, question]);
+  }, [go, handle, locale, question]);
 
   const skip = useCallback(async () => {
     if (skipping.current) return;
@@ -222,11 +384,11 @@ export function InterviewRoom({
       .upsert({ session_question_id: question.id, status: "skipped" }, { onConflict: "session_question_id" });
     skipping.current = false;
     if (error) {
-      setMessage("Pertanyaan belum bisa dilewati. Periksa koneksi internet, lalu coba lagi.");
+      setMessage(copy.skipFailed);
       return go(from);
     }
-    nextQuestion();
-  }, [endTake, go, nextQuestion, phase, question]);
+    nextQuestion("skipped");
+  }, [copy, endTake, go, nextQuestion, phase, question]);
 
   const restart = useCallback(async () => {
     await endTake(false);
@@ -237,10 +399,10 @@ export function InterviewRoom({
   const ready = status === "ready" && hasCamera && hasMic && notices !== null && baseline !== undefined;
   useEffect(() => {
     if (phase !== "loading" || !ready) return;
+    const first = index < questions.length ? (isGuideSeen() ? "prep" : "guide") : skipped.size ? "review" : null;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- starts the timed flow once devices are ready
-    if (index >= questions.length) void finish();
-    else go(isGuideSeen() ? "prep" : "guide");
-  }, [finish, go, index, phase, questions.length, ready]);
+    if (first) go(first); else void finish();
+  }, [finish, go, index, phase, questions.length, ready, skipped.size]);
 
   useEffect(() => {
     if (phase !== "prep" && phase !== "recording") return;
@@ -251,12 +413,12 @@ export function InterviewRoom({
       if (phase === "prep" && elapsed >= PREP_MS) startTake();
       if (phase === "recording") {
         const current = take.current;
-        setHints(hintText(current?.answer?.hint() ?? null, current?.behaviour?.active() ?? []));
+        setHints(hintText(current?.answer?.hint() ?? null, current?.behaviour?.active() ?? [], locale));
         if (elapsed >= MAX_MS) void finishAnswer();
       }
     }, 250);
     return () => clearInterval(timer);
-  }, [finishAnswer, phase, startTake]);
+  }, [finishAnswer, locale, phase, startTake]);
 
   useEffect(
     () => () => {
@@ -272,27 +434,27 @@ export function InterviewRoom({
     return (
       <div className="flex min-h-screen flex-1 flex-col items-center justify-center gap-3 bg-surface-primary">
         <div className="size-6 rounded-full border-2 border-surface-accent border-t-transparent animate-spin" />
-        <p className="text-body text-ink-secondary">Menyiapkan ruang wawancara…</p>
+        <p className="text-body text-ink-secondary">{copy.preparingRoom}</p>
       </div>
     );
   }
   if (baseline === null) {
     return (
       <Blocked
-        title="Kalibrasi dulu"
-        text="Ruang wawancara memakai hasil kalibrasi 5 detik untuk menilai kontak mata. Kalibrasi tidak ditemukan di tab ini."
+        title={copy.calibrateFirst}
+        text={copy.calibrateText(sessionSettings.calibrationSeconds)}
         href={`/practice/check?session=${sessionId}`}
-        cta="Ke kalibrasi"
+        cta={copy.toCalibration}
       />
     );
   }
   if (status !== "requesting" && status !== "ready") {
     return (
       <Blocked
-        title="Kamera atau mikrofon belum siap"
-        text="Periksa izin kamera dan mikrofon di browser, lalu buka kalibrasi lagi."
+        title={copy.devicesTitle}
+        text={copy.devicesText}
         href={`/practice/check?session=${sessionId}`}
-        cta="Periksa perangkat"
+        cta={copy.checkDevices}
       />
     );
   }
@@ -304,6 +466,7 @@ export function InterviewRoom({
   const shown = Math.min(index + 1, total);
   const busy = phase === "sending" || phase === "finishing";
   const guide = phase === "guide";
+  const review = phase === "review";
 
   return (
     <div className="flex min-h-full flex-1 flex-col">
@@ -311,10 +474,10 @@ export function InterviewRoom({
         <div className="flex items-center gap-3">
           <p className="text-label flex items-center gap-2">
             {phase === "recording" && <Image src="/icons/record.svg" alt="" width={16} height={16} />}
-            {phase === "prep" ? "Persiapan" : phase === "recording" ? "Merekam" : busy ? "Menganalisis" : "Jeda"}
+            {phase === "prep" ? copy.prep : phase === "recording" ? copy.recording : busy ? copy.analysing : copy.paused}
           </p>
           {phase === "recording" && (
-            <div className="flex items-center gap-1 border-l border-ink-inverse/30 pl-2" title="Level suara mikrofon">
+            <div className="flex items-center gap-1 border-l border-ink-inverse/30 pl-2" title={copy.micLevel}>
               {Array.from({ length: 5 }, (_, i) => {
                 const lit = level > i * 0.12;
                 return (
@@ -327,57 +490,92 @@ export function InterviewRoom({
             </div>
           )}
         </div>
-        <p className="font-mono text-[13px] leading-[18px]" aria-label={phase === "prep" ? "Sisa waktu persiapan" : "Lama jawaban"}>
+        <p className="font-mono text-[13px] leading-[18px]" aria-label={phase === "prep" ? copy.prepLeft : copy.answerLength}>
           {clock}
         </p>
-        <p className="text-body-sm">
-          Pertanyaan {shown} dari {total}
-        </p>
+        <p className="text-body-sm">{copy.questionOf(shown, total)}</p>
       </div>
 
       <div className="flex flex-1 flex-col-reverse gap-10 px-4 pt-10 pb-12 md:px-16 md:pt-16 lg:flex-row lg:gap-16">
         <section aria-labelledby="question" className="flex min-w-0 flex-1 flex-col gap-6">
-          <p className="text-label text-ink-secondary">{guide ? "Sebelum mulai" : `Pertanyaan ${shown}`}</p>
+          <p className="text-label text-ink-secondary">
+            {guide ? copy.beforeStart : review ? copy.almostDone : copy.question(shown)}
+          </p>
           <h1 id="question" className="text-h1">
-            {guide ? "Cara kerja ruang wawancara" : (question?.question_text ?? "Semua pertanyaan sudah dijawab.")}
+            {guide
+              ? copy.howItWorks
+              : review
+                ? copy.skippedTitle
+                : (question?.question_text ?? copy.allAnswered)}
           </h1>
-          {guide ? (
+          {review ? (
+            <div className="flex flex-col gap-4">
+              <p className="text-body text-ink-secondary">
+                {copy.reviewText}
+              </p>
+              <ul className="flex flex-col">
+                {[...skipped]
+                  .sort((a, b) => a - b)
+                  .map((i) => (
+                    <li
+                      key={i}
+                      className="flex flex-wrap items-center justify-between gap-4 border-b border-border-default py-3"
+                    >
+                      <span className="text-body min-w-0 flex-1">
+                        <span className="text-ink-secondary">{copy.question(i + 1)}: </span>
+                        {questions[i].question_text}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => revisit(i)}
+                        className={buttonVariants({ variant: "outline" })}
+                      >
+                        {copy.answerNow}
+                      </button>
+                    </li>
+                  ))}
+              </ul>
+            </div>
+          ) : guide ? (
             <ol className="text-body flex list-decimal flex-col gap-3 pl-6 text-ink-secondary">
               <li>
-                Anda punya {sessionSettings.prepSeconds} detik untuk bersiap, lalu perekaman mulai sendiri. Tekan{" "}
-                <strong>Mulai menjawab</strong> jika sudah siap lebih cepat.
+                {copy.guide1(sessionSettings.prepSeconds)}
+                <strong>{copy.startAnswer}</strong>
+                {copy.guide1b}
               </li>
               <li>
-                Jawab sampai {sessionSettings.maxAnswerSeconds / 60} menit sambil melihat kamera, lalu tekan{" "}
-                <strong>Selesai dan analisis</strong>.
+                {copy.guide2(sessionSettings.maxAnswerSeconds / 60)}
+                <strong>{copy.finishAnswer}</strong>.
               </li>
               <li>
-                <strong>Ulangi jawaban</strong> bisa dipakai sekali per pertanyaan. <strong>Lewati pertanyaan</strong>{" "}
-                melanjutkan tanpa jawaban.
+                <strong>{copy.restart}</strong>
+                {copy.guide3a}
+                <strong>{copy.skip}</strong>
+                {copy.guide3b}
               </li>
-              <li>Video dianalisis di perangkat ini. Hanya suara dan angka hasil analisis yang dikirim.</li>
+              <li>{copy.guide4}</li>
             </ol>
           ) : (
             <p className="text-body text-ink-secondary">
               {phase === "prep"
-                ? "Tarik napas, lalu jawab dengan urutan: Situasi, Tugas, Aksi, Hasil. Perekaman mulai otomatis saat hitungan selesai."
-                : `Jawab dengan tenang. Perekaman berhenti otomatis setelah ${sessionSettings.maxAnswerSeconds / 60} menit.`}
+                ? copy.prepText
+                : copy.recordText(sessionSettings.maxAnswerSeconds / 60)}
             </p>
           )}
           <div aria-live="polite" className="flex flex-col gap-3 border-t border-border-default pt-4">
-            {phase === "loading" && <p className="text-body-sm text-ink-secondary">Menyiapkan kamera dan analisis…</p>}
+            {phase === "loading" && <p className="text-body-sm text-ink-secondary">{copy.preparingCamera}</p>}
             {phase === "recording" &&
               (hints.length ? (
                 hints.map((h) => (
                   <p key={h} className="text-body-sm flex items-center gap-3 text-ink-secondary">
-                    <Badge tone="warning">Perhatikan</Badge>
+                    <Badge tone="warning">{copy.notice}</Badge>
                     {h}
                   </p>
                 ))
               ) : (
                 <p className="text-body-sm flex items-center gap-3 text-ink-secondary">
-                  <Badge tone="success">Bagus</Badge>
-                  Kontak mata dan postur Anda baik.
+                  <Badge tone="success">{copy.good}</Badge>
+                  {copy.goodText}
                 </p>
               ))}
             {busy && (
@@ -385,17 +583,17 @@ export function InterviewRoom({
                 <div className="flex items-center gap-3">
                   <div className="size-5 shrink-0 rounded-full border-2 border-surface-accent border-t-transparent animate-spin" />
                   <p className="text-h3 font-semibold text-ink-primary">
-                    {phase === "finishing" ? "Menyelesaikan sesi latihan…" : "Menganalisis jawaban Anda…"}
+                    {phase === "finishing" ? copy.finishing : copy.analysingAnswer}
                   </p>
                 </div>
                 <p className="text-body-sm text-ink-secondary">
                   {phase === "finishing"
-                    ? "Menyusun ringkasan akhir sesi dan membuka halaman laporan evaluasi. Mohon tunggu sebentar."
-                    : "Audio jawaban dan metrik visual sedang dikirim ke layanan analisis AI. Jangan menutup tab browser ini."}
+                    ? copy.finishingText
+                    : copy.sendingText}
                 </p>
               </div>
             )}
-            {phase === "skipping" && <p className="text-body-sm text-ink-secondary">Melewati pertanyaan…</p>}
+            {phase === "skipping" && <p className="text-body-sm text-ink-secondary">{copy.skipping}</p>}
             {message && (
               <p role="alert" className="text-body-sm text-ink-danger">
                 {message}
@@ -404,8 +602,8 @@ export function InterviewRoom({
             {notices && (!notices.face || !notices.posture) && (
               <p role="status" className="text-body-sm text-ink-secondary">
                 {!notices.face
-                  ? "Analisis wajah tidak berjalan di browser ini, jadi kontak mata tidak dinilai. Jawaban tetap dianalisis dari suara."
-                  : "Analisis postur tidak berjalan di browser ini, jadi postur tidak dinilai."}
+                  ? copy.noFace
+                  : copy.noPosture}
               </p>
             )}
           </div>
@@ -417,7 +615,7 @@ export function InterviewRoom({
             autoPlay
             muted
             playsInline
-            aria-label="Pratinjau kamera"
+            aria-label={copy.preview}
             className="absolute inset-0 size-full -scale-x-100 object-cover"
           />
           <Image src="/face-guide.png" alt="" width={110} height={150} className="relative opacity-60" />
@@ -435,44 +633,51 @@ export function InterviewRoom({
             className={buttonVariants()}
           >
             <Image src="/icons/arrow-right.svg" alt="" width={20} height={20} />
-            Saya mengerti, mulai
+            {copy.understood}
           </button>
         )}
         {phase === "prep" && (
           <button type="button" onClick={startTake} className={buttonVariants()}>
             <Image src="/icons/arrow-right.svg" alt="" width={20} height={20} />
-            Mulai menjawab
+            {copy.startAnswer}
           </button>
         )}
         {(phase === "recording" || busy) && (
           <button type="button" onClick={finishAnswer} disabled={busy} className={buttonVariants()}>
             <Image src="/icons/arrow-right.svg" alt="" width={20} height={20} />
-            {busy ? "Menganalisis…" : "Selesai dan analisis"}
+            {busy ? copy.analysingShort : copy.finishAnswer}
           </button>
         )}
         {phase === "retry" && (
           <button type="button" onClick={resend} className={buttonVariants()}>
-            Coba kirim lagi
+            {copy.resend}
           </button>
         )}
         {phase === "rerecord" && (
           <button type="button" onClick={startTake} className={buttonVariants()}>
-            Rekam ulang
+            {copy.rerecord}
+          </button>
+        )}
+        {review && (
+          <button type="button" onClick={finish} className={buttonVariants()}>
+            <Image src="/icons/arrow-right.svg" alt="" width={20} height={20} />
+            {copy.finish}
           </button>
         )}
         {phase === "finish_failed" && (
           <button type="button" onClick={finish} className={buttonVariants()}>
-            Selesaikan sesi
+            {copy.finish}
           </button>
         )}
         {(phase === "prep" || phase === "recording" || phase === "retry" || phase === "rerecord") && (
           <button type="button" onClick={skip} className={buttonVariants({ variant: "outline" })}>
-            Lewati pertanyaan
+            {copy.skip}
           </button>
         )}
         {phase === "recording" && !restarted.has(index) && (
           <button type="button" onClick={restart} className={buttonVariants({ variant: "link", size: "text" })}>
-            Ulangi jawaban
+            {copy.restart}
+
           </button>
         )}
       </div>

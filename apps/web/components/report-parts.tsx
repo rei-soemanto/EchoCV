@@ -32,27 +32,35 @@ export function TimecodeTape({
   );
 }
 
+const PACE_COPY = {
+  id: { wpm: "kata per menit", target: (low: number, high: number) => `Target latihan ${low} sampai ${high}` },
+  en: { wpm: "words per minute", target: (low: number, high: number) => `Practice target ${low} to ${high}` },
+};
+
 export function PaceMeter({
   wpm,
   min,
   max,
   targetLow,
   targetHigh,
+  locale = "id",
 }: {
   wpm: number;
   min: number;
   max: number;
   targetLow: number;
   targetHigh: number;
+  locale?: "id" | "en";
 }) {
+  const t = PACE_COPY[locale];
   const at = (v: number) => `${((v - min) / (max - min)) * 100}%`;
   return (
     <div className="flex w-full flex-col gap-2">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <p className="font-display text-[40px] leading-[44px]">{wpm} kata per menit</p>
-        <p className="text-body-sm text-ink-secondary">
-          Target latihan {targetLow} sampai {targetHigh}
+        <p className="font-display text-[40px] leading-[44px]">
+          {wpm} {t.wpm}
         </p>
+        <p className="text-body-sm text-ink-secondary">{t.target(targetLow, targetHigh)}</p>
       </div>
       <div className="relative h-14 w-full bg-surface-sunken" aria-hidden="true">
         <span

@@ -10,6 +10,7 @@ SERVICE="${SERVICE:-echocv-speech}"
 BUCKET="${BUCKET:-${PROJECT}-echocv-models}"
 ACCOUNT_NAME="${ACCOUNT_NAME:-echocv-speech}"
 KEY_SECRET="${KEY_SECRET:-echocv-speech-key}"
+CPU="${CPU:-2}"
 REPO_ROOT="$(cd "$(dirname "$0")/../../.." && (pwd -W 2>/dev/null || pwd))"
 ACCOUNT="${ACCOUNT_NAME}@${PROJECT}.iam.gserviceaccount.com"
 if [ -z "${IMAGE:-}" ]; then
@@ -46,11 +47,11 @@ gcloud secrets add-iam-policy-binding "$KEY_SECRET" --project "$PROJECT" \
   --member "serviceAccount:$ACCOUNT" --role roles/secretmanager.secretAccessor >/dev/null
 
 MSYS2_ARG_CONV_EXCL="volume=" gcloud run deploy "$SERVICE" --project "$PROJECT" --region "$REGION" --image "$IMAGE" --port 8000 \
-  --cpu 2 --memory 4Gi --timeout 3600 --concurrency 1 --min-instances 0 --max-instances 2 \
+  --cpu "$CPU" --cpu-boost --memory 4Gi --timeout 3600 --concurrency 1 --min-instances 0 --max-instances 2 \
   --execution-environment gen2 --service-account "$ACCOUNT" \
   --add-volume name=models,type=cloud-storage,bucket="$BUCKET" \
   --add-volume-mount volume=models,mount-path=/models \
-  --set-env-vars "SPEECH_AUDIO_URL_HOSTS=$SUPABASE_HOST" \
+  --set-env-vars "SPEECH_AUDIO_URL_HOSTS=$SUPABASE_HOST,WHISPER_CPU_THREADS=$CPU" \
   --set-secrets "SPEECH_SERVICE_KEY=$KEY_SECRET:latest" \
   --allow-unauthenticated
 

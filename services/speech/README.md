@@ -142,7 +142,7 @@ It saves the Whisper model into `WHISPER_MODEL_DIR` and the vision models into `
 | `WHISPER_DEVICE` | `cpu` (`cuda` needs the CUDA 12 cuBLAS and cuDNN 9 libraries) |
 | `WHISPER_COMPUTE_TYPE` | `int8` |
 | `VISION_MODEL_DIR` | `apps/web/public/models` in this repo (face, pose, object and behaviour models for `/analyze-video`) |
-| `WHISPER_CPU_THREADS` | half the CPU cores |
+| `WHISPER_CPU_THREADS` | half the CPU cores; the Cloud Run deploy sets it to every allocated CPU |
 | `ECHOCV_SHARED_DIR` | `shared/` in this repo |
 | `SPEECH_SERVICE_KEY` | unset: no key check. Set it on every hosted service, and give the backend the same value |
 | `SPEECH_AUDIO_URL_HOSTS` | unset: `audioUrl` refused. Comma-separated hostnames, e.g. the Supabase project host |

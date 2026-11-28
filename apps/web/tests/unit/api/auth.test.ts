@@ -27,10 +27,11 @@ function fakeQuery(table: string) {
   const result = () =>
     call.op === "insert" && insertError[table]
       ? { data: null, error: insertError[table] }
-      : { data: call.op === "select" ? (rows[table] ?? null) : null, error: null };
+      : { data: call.op === "select" || call.op === "update" ? (rows[table] ?? null) : null, error: null };
   const query = {
     insert: (payload: unknown) => ((call.op = "insert"), (call.payload = payload), query),
     delete: () => ((call.op = "delete"), query),
+    update: (payload: unknown) => ((call.op = "update"), (call.payload = payload), query),
     select: () => query,
     eq: (column: string, value: unknown) => (call.filters.push([column, value]), query),
     maybeSingle: async () => result(),
@@ -47,7 +48,7 @@ vi.mock("@supabase/ssr", () => ({
   createServerClient: () => ({ auth: { getClaims: async () => ({ data: claims ? { claims } : null }) } }),
 }));
 
-const { POST: saveProfile, GET: readProfile } = await import("@/app/api/profile/route");
+const { POST: saveProfile, GET: readProfile, PATCH: changeLanguage } = await import("@/app/api/profile/route");
 const { GET: callback } = await import("@/app/api/auth/callback/route");
 const { POST: signIn } = await import("@/app/api/auth/sign-in/route");
 const { isProtected, safeNextPath, updateSession } = await import("@/lib/supabase/proxy");
@@ -279,5 +280,30 @@ describe("GET /api/profile", () => {
   it("rejects a signed-out visitor", async () => {
     user = null;
     expect((await readProfile()).status).toBe(401);
+  });
+});
+
+describe("PATCH /api/profile", () => {
+  const patch = (body: unknown) =>
+    changeLanguage(new Request("http://app.test/api/profile", { method: "PATCH", body: JSON.stringify(body) }));
+
+  it("changes only the interface and interview language", async () => {
+    rows = { profiles: { preferred_language: "en" } };
+    const response = await patch({ preferred_language: "en", full_name: "Someone else" });
+    expect(response.status).toBe(200);
+    const update = calls.find((call) => call.op === "update");
+    expect(update).toMatchObject({ table: "profiles", filters: [["id", "user-1"]] });
+    expect(update?.payload).toMatchObject({ preferred_language: "en" });
+    expect(update?.payload).not.toHaveProperty("full_name");
+  });
+
+  it("refuses an unknown language", async () => {
+    expect((await patch({ preferred_language: "fr" })).status).toBe(400);
+  });
+
+  it("answers 404 before the profile exists and 401 when signed out", async () => {
+    expect((await patch({ preferred_language: "id" })).status).toBe(404);
+    user = null;
+    expect((await patch({ preferred_language: "id" })).status).toBe(401);
   });
 });

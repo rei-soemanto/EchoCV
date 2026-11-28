@@ -1,4 +1,5 @@
 import { requireProfile } from "@/lib/db/current-profile";
+import { getLocale } from "@/lib/i18n/server";
 import {
   initialCheckoutStage,
   isPaidPlanId,
@@ -13,7 +14,9 @@ import { createClient } from "@/lib/supabase/server";
 
 import { CheckoutFlow } from "./checkout-flow";
 
-export const metadata = { title: "Pembayaran · EchoCV" };
+export async function generateMetadata() {
+  return { title: (await getLocale()) === "en" ? "Payment · EchoCV" : "Pembayaran · EchoCV" };
+}
 
 function firstParam(value: string | string[] | undefined): string | undefined {
   if (typeof value === "string") return value;

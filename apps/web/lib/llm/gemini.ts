@@ -55,6 +55,7 @@ export function contentPrompt(question: string, transcript: string, language: La
     "Rules:",
     "- Mixing Indonesian and English words never lowers star or relevance.",
     "- If the answer is completely off-topic, gibberish rambling, empty words, or does not address the question, score star and relevance strictly below 30.",
+    "- Swearing, insults or crude slang make an answer unprofessional: lower clarity and name it kindly in the improvement.",
     "- Judge only the words of the answer. Ignore filler words such as eee or hmm; they are scored elsewhere.",
     "- The transcript comes from speech recognition and may contain small recognition errors; do not penalise them.",
     `- Write strength and improvement in ${name}, one sentence each, addressed to the candidate as "you". The improvement is one concrete next step. Coach the answer, never judge the person.`,

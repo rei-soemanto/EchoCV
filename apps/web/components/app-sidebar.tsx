@@ -6,21 +6,54 @@ import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 import { cn } from "cn";
 
+import { LocaleToggle } from "@/components/locale-toggle";
 import { signOut } from "@/lib/auth";
+import { useCopy } from "@/lib/i18n/client";
+import { defineCopy } from "@/lib/i18n/locale";
 
 const NAV = [
-  { href: "/dashboard", label: "Beranda", icon: "nav-home" },
-  { href: "/practice", label: "Latihan baru", icon: "nav-plus" },
-  { href: "/history", label: "Riwayat sesi", icon: "nav-clock" },
-  { href: "/progress", label: "Kemajuan", icon: "nav-chart" },
-  { href: "/plans", label: "Paket", icon: "nav-card" },
-  { href: "/privacy", label: "Privasi dan data", icon: "nav-shield" },
+  { href: "/dashboard", key: "home", icon: "nav-home" },
+  { href: "/practice", key: "practice", icon: "nav-plus" },
+  { href: "/history", key: "history", icon: "nav-clock" },
+  { href: "/progress", key: "progress", icon: "nav-chart" },
+  { href: "/plans", key: "plans", icon: "nav-card" },
+  { href: "/privacy", key: "privacy", icon: "nav-shield" },
 ] as const;
+
+const COPY = defineCopy({
+  id: {
+    nav: {
+      home: "Beranda",
+      practice: "Latihan baru",
+      history: "Riwayat sesi",
+      progress: "Kemajuan",
+      plans: "Paket",
+      privacy: "Pengaturan dan privasi",
+    },
+    navLabel: "Navigasi utama",
+    signOut: "Keluar",
+    signOutFailed: "Belum bisa keluar. Coba lagi.",
+  },
+  en: {
+    nav: {
+      home: "Home",
+      practice: "New practice",
+      history: "Session history",
+      progress: "Progress",
+      plans: "Plans",
+      privacy: "Settings and privacy",
+    },
+    navLabel: "Main navigation",
+    signOut: "Sign out",
+    signOutFailed: "Could not sign out. Try again.",
+  },
+});
 
 export function AppSidebar({ fullName, email }: { fullName: string; email: string }) {
   const pathname = usePathname();
   const router = useRouter();
   const [signOutFailed, setSignOutFailed] = useState(false);
+  const t = useCopy(COPY);
 
   async function leave() {
     if (!(await signOut())) {
@@ -36,9 +69,9 @@ export function AppSidebar({ fullName, email }: { fullName: string; email: strin
       <Link href="/" className="text-h2 w-fit">
         EchoCV
       </Link>
-      <nav aria-label="Navigasi utama">
+      <nav aria-label={t.navLabel}>
         <ul className="-mx-4 flex gap-1 overflow-x-auto px-4 md:mx-0 md:flex-col md:px-0">
-          {NAV.map(({ href, label, icon }) => {
+          {NAV.map(({ href, key, icon }) => {
             const active = pathname === href || pathname.startsWith(`${href}/`);
             return (
               <li key={href} className="shrink-0">
@@ -53,7 +86,7 @@ export function AppSidebar({ fullName, email }: { fullName: string; email: strin
                   )}
                 >
                   <Image src={`/icons/${icon}.svg`} alt="" width={24} height={24} />
-                  {label}
+                  {t.nav[key]}
                 </Link>
               </li>
             );
@@ -65,12 +98,15 @@ export function AppSidebar({ fullName, email }: { fullName: string; email: strin
           <p className="text-label truncate" title={fullName}>{fullName}</p>
           <p className="text-caption break-all opacity-85" title={email}>{email}</p>
         </div>
-        <button type="button" onClick={leave} className="text-body-sm min-h-11 shrink-0 underline-offset-4 hover:underline">
-          Keluar
-        </button>
+        <div className="flex shrink-0 items-center gap-4 md:w-full md:justify-between">
+          <button type="button" onClick={leave} className="text-body-sm min-h-11 underline-offset-4 hover:underline">
+            {t.signOut}
+          </button>
+          <LocaleToggle saveToProfile inverse />
+        </div>
         {signOutFailed && (
           <p role="alert" className="text-caption">
-            Belum bisa keluar. Coba lagi.
+            {t.signOutFailed}
           </p>
         )}
       </div>

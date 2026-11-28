@@ -1,3 +1,5 @@
+import type { Locale } from "@/lib/i18n/locale";
+
 export type PaidPlanId = "sprint" | "premium" | "yearly";
 
 export type PlanId = "free" | PaidPlanId;
@@ -83,20 +85,100 @@ export const PLANS: Plan[] = [
 
 export const INSTITUTION_NOTE = "Untuk kampus dan institusi: Rp 50.000 per mahasiswa per tahun.";
 
+const PLAN_COPY_EN: Record<PlanId, Pick<Plan, "name" | "period" | "features" | "cta">> = {
+  free: {
+    name: "Free",
+    period: "per month",
+    features: ["3 practice sessions a month", "Reports with timestamps", "Quota resets on the 1st of each month"],
+    cta: "Start free",
+  },
+  sprint: {
+    name: "Sprint Pass",
+    period: "for 7 days",
+    features: ["Practice sessions for 7 days", "Never renews automatically", "Made for the days before an interview"],
+    cta: "Buy Sprint Pass",
+  },
+  premium: {
+    name: "Premium",
+    period: "per month",
+    features: [
+      "Full reports and attempt comparison",
+      "Retries within a session without extra quota",
+      "Renews automatically only if you agree",
+    ],
+    cta: "Choose Premium",
+  },
+  yearly: {
+    name: "Yearly",
+    period: "per year",
+    features: ["Every Premium feature for a year", "Save about 14% compared with monthly", "Renews automatically only if you agree"],
+    cta: "Choose Yearly",
+  },
+};
+
+export function institutionNote(locale: Locale = "id"): string {
+  return locale === "en" ? "For campuses and institutions: Rp 50.000 per student per year." : INSTITUTION_NOTE;
+}
+
+export function localizePlan(plan: Plan, locale: Locale = "id"): Plan {
+  if (locale === "id") return plan;
+  const copy = PLAN_COPY_EN[plan.id];
+  return {
+    ...plan,
+    ...copy,
+    period: plan.durationDays ? formatDurationPeriod(plan.durationDays, "en") : copy.period,
+  };
+}
+
+export function localizePlans(plans: Plan[], locale: Locale = "id"): Plan[] {
+  return plans.map((plan) => localizePlan(plan, locale));
+}
+
 const FREE_ACTIVE_PLAN: ActivePlan = { plan_id: "free", starts_at: null, ends_at: null };
+
+const FETCH_COPY = {
+  id: {
+    offline: "Koneksi terputus. Periksa internet Anda, lalu coba lagi.",
+    signedOutPlan: "Sesi masuk Anda berakhir. Masuk lagi untuk melihat paket Anda.",
+    planFailed: "Status paket belum bisa dimuat. Coba lagi sebentar lagi.",
+    planUnreadable: "Data paket dari server tidak terbaca. Coba lagi sebentar lagi.",
+    signedOutPay: "Sesi masuk Anda berakhir. Masuk lagi untuk melanjutkan pembayaran.",
+    unknownPlan: "Paket yang dipilih tidak tersedia. Pilih paket lain.",
+    sandboxOff: "Pembayaran sandbox Midtrans belum diaktifkan di server ini.",
+    midtransDown: "Layanan pembayaran Midtrans belum merespons. Coba lagi sebentar lagi.",
+    payFailed: "Pembayaran belum bisa dimulai. Coba lagi sebentar lagi.",
+  },
+  en: {
+    offline: "The connection dropped. Check your internet, then try again.",
+    signedOutPlan: "Your sign-in has expired. Sign in again to see your plan.",
+    planFailed: "Your plan status could not be loaded. Try again in a moment.",
+    planUnreadable: "The plan data from the server could not be read. Try again in a moment.",
+    signedOutPay: "Your sign-in has expired. Sign in again to continue the payment.",
+    unknownPlan: "The chosen plan is not available. Choose another plan.",
+    sandboxOff: "The Midtrans sandbox payment is not turned on for this server.",
+    midtransDown: "The Midtrans payment service is not responding. Try again in a moment.",
+    payFailed: "The payment could not be started. Try again in a moment.",
+  },
+};
 
 export function formatRupiah(amountIdr: number): string {
   return `Rp ${new Intl.NumberFormat("id-ID").format(amountIdr)}`;
 }
 
-export function formatDurationPeriod(durationDays: number): string {
+export function formatDurationPeriod(durationDays: number, locale: Locale = "id"): string {
+  if (locale === "en") {
+    if (durationDays === 30) return "per month";
+    if (durationDays === 365) return "per year";
+    return `for ${durationDays} days`;
+  }
   if (durationDays === 7) return "untuk 7 hari";
   if (durationDays === 30) return "per bulan";
   if (durationDays === 365) return "per tahun";
   return `untuk ${durationDays} hari`;
 }
 
-export function formatDurationLength(durationDays: number): string {
+export function formatDurationLength(durationDays: number, locale: Locale = "id"): string {
+  if (locale === "en") return `${durationDays} days`;
   if (durationDays === 7) return "7 hari";
   if (durationDays === 30) return "30 hari";
   if (durationDays === 365) return "365 hari";
@@ -130,11 +212,11 @@ export function findPlan(plans: Plan[], id: string | null | undefined): Plan | n
   return plans.find((plan) => plan.id === id) ?? null;
 }
 
-export function formatPlanDate(iso: string | null): string | null {
+export function formatPlanDate(iso: string | null, locale: Locale = "id"): string | null {
   if (!iso) return null;
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return null;
-  return new Intl.DateTimeFormat("id-ID", {
+  return new Intl.DateTimeFormat(locale === "en" ? "en-GB" : "id-ID", {
     day: "numeric",
     month: "long",
     year: "numeric",
@@ -218,16 +300,18 @@ export async function fetchPlans(fetcher: typeof fetch = fetch): Promise<Plan[]>
 
 export async function fetchCurrentPlan(
   fetcher: typeof fetch = fetch,
+  locale: Locale = "id",
 ): Promise<{ ok: true; plan: ActivePlan } | { ok: false; message: string }> {
+  const t = FETCH_COPY[locale];
   const res = await fetcher("/api/plan", { cache: "no-store" }).catch(() => null);
-  if (!res) return { ok: false, message: "Koneksi terputus. Periksa internet Anda, lalu coba lagi." };
+  if (!res) return { ok: false, message: t.offline };
   if (res.status === 401) {
-    return { ok: false, message: "Sesi masuk Anda berakhir. Masuk lagi untuk melihat paket Anda." };
+    return { ok: false, message: t.signedOutPlan };
   }
   const body = (await res.json().catch(() => null)) as Record<string, unknown> | null;
-  if (!res.ok) return { ok: false, message: "Status paket belum bisa dimuat. Coba lagi sebentar lagi." };
+  if (!res.ok) return { ok: false, message: t.planFailed };
   if (!body || typeof body !== "object" || Array.isArray(body)) {
-    return { ok: false, message: "Data paket dari server tidak terbaca. Coba lagi sebentar lagi." };
+    return { ok: false, message: t.planUnreadable };
   }
   const rawId = typeof body.plan_id === "string" ? body.plan_id : null;
   const planId: PlanId = isPaidPlanId(rawId) ? rawId : "free";
@@ -247,26 +331,28 @@ export async function fetchCurrentPlan(
 export async function createCheckout(
   planId: PaidPlanId,
   fetcher: typeof fetch = fetch,
+  locale: Locale = "id",
 ): Promise<CheckoutResult> {
+  const t = FETCH_COPY[locale];
   const res = await fetcher("/api/checkout", {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ plan_id: planId }),
   }).catch(() => null);
   if (!res) {
-    return { ok: false, message: "Koneksi terputus. Periksa internet Anda, lalu coba lagi." };
+    return { ok: false, message: t.offline };
   }
   if (res.status === 401) {
-    return { ok: false, status: 401, message: "Sesi masuk Anda berakhir. Masuk lagi untuk melanjutkan pembayaran." };
+    return { ok: false, status: 401, message: t.signedOutPay };
   }
   if (res.status === 400 || res.status === 404) {
-    return { ok: false, status: res.status, message: "Paket yang dipilih tidak tersedia. Pilih paket lain." };
+    return { ok: false, status: res.status, message: t.unknownPlan };
   }
   if (res.status === 503) {
-    return { ok: false, status: 503, message: "Pembayaran sandbox Midtrans belum diaktifkan di server ini." };
+    return { ok: false, status: 503, message: t.sandboxOff };
   }
   if (res.status === 502) {
-    return { ok: false, status: 502, message: "Layanan pembayaran Midtrans belum merespons. Coba lagi sebentar lagi." };
+    return { ok: false, status: 502, message: t.midtransDown };
   }
   const body = (await res.json().catch(() => null)) as Record<string, unknown> | null;
   if (
@@ -282,7 +368,7 @@ export async function createCheckout(
     return {
       ok: false,
       status: res.status,
-      message: "Pembayaran belum bisa dimulai. Coba lagi sebentar lagi.",
+      message: t.payFailed,
     };
   }
   return {

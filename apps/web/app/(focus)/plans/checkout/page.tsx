@@ -4,12 +4,12 @@ import {
   initialCheckoutStage,
   isPaidPlanId,
   mergeServerPlans,
-  normalizeActivePlan,
   PLANS,
   type ActivePlan,
   type PaidPlanId,
   type ServerPlan,
 } from "@/lib/plans";
+import { loadActivePlan } from "@/lib/db/plan-state";
 import { createClient } from "@/lib/supabase/server";
 
 import { CheckoutFlow } from "./checkout-flow";
@@ -62,12 +62,7 @@ export default async function CheckoutPage({
 
   let initialActive: ActivePlan = { plan_id: "free", starts_at: null, ends_at: null };
   if (auth.user) {
-    const { data: subscription } = await supabase
-      .from("subscriptions")
-      .select("plan_id, starts_at, ends_at")
-      .eq("user_id", auth.user.id)
-      .maybeSingle();
-    initialActive = normalizeActivePlan(subscription);
+    initialActive = await loadActivePlan(supabase, auth.user.id);
   }
 
   const planParam = firstParam(params.plan);

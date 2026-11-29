@@ -20,7 +20,10 @@ import {
   isMidtransUrl,
   isPaidPlanId,
   localizePlans,
+  normalizeActivePlan,
+  planStatus,
   snapScriptUrl,
+  sprintLocked,
   type ActivePlan,
   type CheckoutOrder,
   type CheckoutStage,
@@ -52,8 +55,13 @@ const COPY = defineCopy({
     accountFallback: "Akun EchoCV",
     method: "Metode pembayaran",
     methodValue: "Midtrans (QRIS, virtual account, e-wallet, kartu)",
-    stillActive: (name: string, until: string | null) =>
-      `Paket ${name} Anda masih aktif${until ? ` sampai ${until}` : ""}. Masa aktif paket baru akan ditambahkan setelah pembayaran terkonfirmasi.`,
+    startsQueued: (current: string, start: string, end: string) =>
+      `Paket ${current} Anda masih berjalan. Paket baru dimulai setelah itu, pada ${start}, dan berakhir ${end}.`,
+    startsGrace: (start: string, end: string) =>
+      `Paket Anda sedang dalam masa tenggang. Masa aktif baru dihitung dari tanggal paket berakhir, ${start}, sampai ${end}.`,
+    startsToday: (length: string) => `Paket dimulai hari ini setelah pembayaran terkonfirmasi dan berlaku ${length}.`,
+    lockedTitle: "Sprint Pass belum bisa dibeli",
+    lockedText: (date: string) => `Sprint Pass tersedia setelah paket Premium atau Tahunan Anda berakhir pada ${date}.`,
     closed: "Jendela pembayaran ditutup sebelum selesai. Anda dapat membukanya kembali atau menyelesaikan lewat tautan Midtrans.",
     reopen: "Buka lagi jendela pembayaran",
     openMidtrans: "Buka halaman pembayaran Midtrans",
@@ -110,8 +118,13 @@ const COPY = defineCopy({
     accountFallback: "EchoCV account",
     method: "Payment method",
     methodValue: "Midtrans (QRIS, virtual account, e-wallet, card)",
-    stillActive: (name: string, until: string | null) =>
-      `Your ${name} plan is still active${until ? ` until ${until}` : ""}. The new plan's time is added once the payment is confirmed.`,
+    startsQueued: (current: string, start: string, end: string) =>
+      `Your ${current} plan is still running. The new plan starts after it, on ${start}, and ends on ${end}.`,
+    startsGrace: (start: string, end: string) =>
+      `Your plan is in its grace period. The new time counts from the day the plan ended, ${start}, until ${end}.`,
+    startsToday: (length: string) => `The plan starts today once the payment is confirmed and lasts ${length}.`,
+    lockedTitle: "Sprint Pass can't be bought yet",
+    lockedText: (date: string) => `Sprint Pass is available once your Premium or Yearly plan ends on ${date}.`,
     closed: "The payment window was closed before it finished. You can open it again or finish through the Midtrans link.",
     reopen: "Open the payment window again",
     openMidtrans: "Open the Midtrans payment page",
@@ -180,14 +193,8 @@ function readCheckoutBaseline(planId: PaidPlanId): ActivePlan | null {
       return null;
     }
     const candidate = parsed.active as Record<string, unknown>;
-    if (candidate.plan_id !== "free" && !isPaidPlanId(typeof candidate.plan_id === "string" ? candidate.plan_id : null)) {
-      return null;
-    }
-    return {
-      plan_id: candidate.plan_id as ActivePlan["plan_id"],
-      starts_at: typeof candidate.starts_at === "string" ? candidate.starts_at : null,
-      ends_at: typeof candidate.ends_at === "string" ? candidate.ends_at : null,
-    };
+    if (candidate.plan_id === "free") return { plan_id: "free", starts_at: null, ends_at: null };
+    return normalizeActivePlan(candidate);
   } catch {
     return null;
   }
@@ -430,11 +437,12 @@ export function CheckoutFlow({
       setErrorMessage(t.badUrl);
       return;
     }
-    const popup = window.open(nextOrder.redirect_url, "_blank", "noopener,noreferrer");
-    if (!popup || popup.closed || typeof popup.closed === "undefined") {
+    const popup = window.open(nextOrder.redirect_url, "_blank");
+    if (!popup) {
       window.location.href = nextOrder.redirect_url;
       return;
     }
+    popup.opener = null;
     setSnapClosed(false);
     setPollExhausted(false);
     setStatusFeedback(null);
@@ -443,6 +451,7 @@ export function CheckoutFlow({
 
   async function handlePay() {
     if (!paidPlanId || loadingCheckout) return;
+    if (order) return handleReopenSnap();
     setLoadingCheckout(true);
     setErrorMessage(null);
     setSnapClosed(false);
@@ -516,7 +525,17 @@ export function CheckoutFlow({
   }
 
   const activeName = findPlan(localPlans, activePlan.plan_id)?.name ?? activePlan.plan_id;
-  const activeEndsText = formatPlanDate(activePlan.ends_at, locale);
+  const status = planStatus(activePlan);
+  const locked = paidPlanId === "sprint" && sprintLocked(activePlan);
+  const day = (value: string | number) => formatPlanDate(new Date(value).toISOString(), locale) ?? "";
+  const days = selectedPlan?.durationDays ?? 0;
+  const addDays = (value: string | number) => new Date(value).getTime() + days * 86_400_000;
+  const startsText =
+    status.phase === "active" && status.chainEndsAt
+      ? t.startsQueued(activeName, day(status.chainEndsAt), day(addDays(status.chainEndsAt)))
+      : status.phase === "grace" && status.chainEndsAt && paidPlanId !== "sprint"
+        ? t.startsGrace(day(status.chainEndsAt), day(addDays(status.chainEndsAt)))
+        : t.startsToday(formatDurationLength(days, locale));
   const verifiedRedirectUrl = order && isMidtransUrl(order.redirect_url) ? order.redirect_url : null;
 
   return (
@@ -579,9 +598,14 @@ export function CheckoutFlow({
               </div>
             </dl>
 
-            {activePlan.plan_id !== "free" && (
+            {locked ? (
+              <div role="alert" className="text-body-sm flex flex-col gap-1 bg-danger-bg px-4 py-3">
+                <span className="font-semibold">{t.lockedTitle}</span>
+                <span>{t.lockedText(formatPlanDate(activePlan.sprint_locked_until ?? null, locale) ?? "")}</span>
+              </div>
+            ) : (
               <p className="text-body-sm border-l-2 border-surface-accent bg-surface-accent-subtle px-4 py-3 text-ink-primary">
-                {t.stillActive(activeName, activeEndsText)}
+                {startsText}
               </p>
             )}
 
@@ -622,8 +646,9 @@ export function CheckoutFlow({
             <div className="flex flex-wrap items-center gap-4 pt-2">
               <button
                 type="button"
-                disabled={loadingCheckout}
+                disabled={loadingCheckout || locked}
                 onClick={handlePay}
+
                 className={buttonVariants()}
               >
                 {loadingCheckout ? t.preparing : t.pay}
@@ -708,7 +733,7 @@ export function CheckoutFlow({
                 </div>
                 <div className="flex flex-col gap-1 border-b border-border-default py-4 sm:flex-row sm:items-baseline sm:justify-between">
                   <dt className="text-label text-ink-secondary">{t.validUntil}</dt>
-                  <dd className="text-body text-ink-primary">{activeEndsText ?? t.activeWord}</dd>
+                  <dd className="text-body text-ink-primary">{formatPlanDate(status.chainEndsAt, locale) ?? t.activeWord}</dd>
                 </div>
                 {orderId && (
                   <div className="flex flex-col gap-1 border-b border-border-default py-4 sm:flex-row sm:items-baseline sm:justify-between">

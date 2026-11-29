@@ -116,41 +116,22 @@ describe("formatting and plan lookup helpers", () => {
     expect(formatPlanDate("not-a-date")).toBeNull();
   });
 
-  it("normalizes subscription rows safely", () => {
-    const now = new Date("2026-11-28T00:00:00Z").getTime();
-    expect(normalizeActivePlan(null, now)).toEqual({
+  it("reads the plan from the API safely", () => {
+    expect(normalizeActivePlan(null)).toEqual({ plan_id: "free", starts_at: null, ends_at: null });
+    expect(normalizeActivePlan({ plan_id: "unknown", ends_at: "2026-12-01T00:00:00Z" })).toEqual({
       plan_id: "free",
       starts_at: null,
       ends_at: null,
     });
     expect(
-      normalizeActivePlan(
-        { plan_id: "unknown", starts_at: "2026-11-01T00:00:00Z", ends_at: "2026-12-01T00:00:00Z" },
-        now,
-      ),
-    ).toEqual({ plan_id: "free", starts_at: null, ends_at: null });
-    expect(
-      normalizeActivePlan(
-        { plan_id: "sprint", starts_at: "2026-11-20T00:00:00Z", ends_at: "2026-11-27T00:00:00Z" },
-        now,
-      ),
-    ).toMatchObject({ plan_id: "sprint", ends_at: "2026-11-27T00:00:00Z" });
-    expect(
-      normalizeActivePlan(
-        { plan_id: "sprint", starts_at: "2026-11-13T00:00:00Z", ends_at: "2026-11-20T00:00:00Z" },
-        now,
-      ),
-    ).toEqual({ plan_id: "free", starts_at: null, ends_at: null });
-    expect(
-      normalizeActivePlan(
-        { plan_id: "premium", starts_at: "2026-11-20T00:00:00Z", ends_at: "2026-12-20T00:00:00Z" },
-        now,
-      ),
-    ).toEqual({
-      plan_id: "premium",
-      starts_at: "2026-11-20T00:00:00Z",
-      ends_at: "2026-12-20T00:00:00Z",
-    });
+      normalizeActivePlan({
+        plan_id: "premium",
+        starts_at: "2026-11-20T00:00:00Z",
+        ends_at: "2026-12-20T00:00:00Z",
+        phase: "grace",
+        queued: [{ plan_id: "yearly", starts_at: "2026-12-20T00:00:00Z", ends_at: "2027-12-20T00:00:00Z" }, { plan_id: "x" }],
+      }),
+    ).toMatchObject({ plan_id: "premium", phase: "grace", queued: [{ plan_id: "yearly" }] });
   });
 });
 
@@ -247,7 +228,7 @@ describe("plans and checkout fetch clients", () => {
         ends_at: "2026-12-05T00:00:00Z",
       }),
     );
-    expect(await fetchCurrentPlan(okFetch)).toEqual({
+    expect(await fetchCurrentPlan(okFetch)).toMatchObject({
       ok: true,
       plan: {
         plan_id: "sprint",

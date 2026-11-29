@@ -4,6 +4,7 @@ import { amountMatches, newOrderId, parseNotification, paymentOutcome, type Midt
 
 const ALICE = "11111111-1111-4111-8111-111111111111";
 const SERVER_KEY = "SB-Mid-server-test";
+const SIGNATURE_KEY = "Mid-signature-test";
 
 type Row = Record<string, unknown>;
 let db: Record<string, Row[]>;
@@ -84,6 +85,7 @@ beforeEach(() => {
   snapCalls = [];
   snapReply = async () => Response.json({ token: "snap-token", redirect_url: "https://app.sandbox.midtrans.com/snap/v4/redirection/x" }, { status: 201 });
   vi.stubEnv("MIDTRANS_SERVER_KEY", SERVER_KEY);
+  vi.stubEnv("MIDTRANS_SIGNATURE_KEY", "");
   vi.stubEnv("MIDTRANS_IS_PRODUCTION", "");
   vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
     snapCalls.push({ url, init });
@@ -188,6 +190,14 @@ describe("POST /api/payments/midtrans", () => {
   it("activates the plan for a correctly signed settlement", async () => {
     expect((await post(notification())).status).toBe(200);
     expect(rpcCalls).toEqual([{ name: "complete_payment", args: { p_order_id: "o1", p_transaction_id: "t1" } }]);
+    expect(db.payment_orders[0].status).toBe("paid");
+  });
+
+  it("verifies with the separate signature key when the merchant has one", async () => {
+    vi.stubEnv("MIDTRANS_SIGNATURE_KEY", SIGNATURE_KEY);
+    expect((await post(notification())).status).toBe(401);
+    const signed = { ...notification(), signature_key: sign("o1", "200", "15000.00", SIGNATURE_KEY) };
+    expect((await post(signed)).status).toBe(200);
     expect(db.payment_orders[0].status).toBe("paid");
   });
 

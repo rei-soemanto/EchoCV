@@ -21,7 +21,15 @@ export function useElapsed(running: boolean): number {
   return running && start !== null ? now - start : 0;
 }
 
-export function ProgressBar({ value, label }: { value: number; label: string }) {
+export function ProgressBar({
+  value,
+  label,
+  tone = "accent",
+}: {
+  value: number;
+  label: string;
+  tone?: "accent" | "warning";
+}) {
   const percent = Math.round(Math.min(1, Math.max(0, value)) * 100);
   return (
     <div
@@ -32,7 +40,10 @@ export function ProgressBar({ value, label }: { value: number; label: string }) 
       aria-valuemax={100}
       className="h-3 w-full overflow-hidden rounded-full bg-border-default"
     >
-      <div className="h-full rounded-full bg-surface-accent transition-[width] duration-500" style={{ width: `${percent}%` }} />
+      <div
+        className={`h-full rounded-full transition-[width] duration-500 ${tone === "warning" ? "bg-warning-fill" : "bg-surface-accent"}`}
+        style={{ width: `${percent}%` }}
+      />
     </div>
   );
 }

@@ -14,6 +14,7 @@ import {
   findPlan,
   formatPlanDate,
   institutionNote,
+  planStatus,
   localizePlans,
   type ActivePlan,
   type Plan,
@@ -31,6 +32,8 @@ const COPY = defineCopy({
     basic: "Paket dasar",
     renew: (name: string) => `Perpanjang ${name}`,
     campus: "Kampus dan institusi",
+    grace: (name: string) => `Masa tenggang: ${name}`,
+    details: "Lihat status paket dan riwayat pembayaran",
   },
   en: {
     title: "Plans",
@@ -43,6 +46,8 @@ const COPY = defineCopy({
     basic: "Basic plan",
     renew: (name: string) => `Renew ${name}`,
     campus: "Campuses and institutions",
+    grace: (name: string) => `Grace period: ${name}`,
+    details: "See plan status and payment history",
   },
 });
 
@@ -75,6 +80,7 @@ export function PlansView({
 
   const activeName = findPlan(plans, active.plan_id)?.name ?? active.plan_id;
   const formattedEnd = formatPlanDate(active.ends_at, locale);
+  const inGrace = planStatus(active).phase === "grace";
 
   return (
     <div className="flex flex-col gap-10">
@@ -86,9 +92,9 @@ export function PlansView({
       <p role="status" className="text-body-sm flex flex-wrap items-center gap-3 text-ink-secondary">
         {active.plan_id !== "free" ? (
           <>
-            <Badge tone="success">{t.active(activeName)}</Badge>
+            <Badge tone={inGrace ? "warning" : "success"}>{inGrace ? t.grace(activeName) : t.active(activeName)}</Badge>
             <span>
-              {formattedEnd ? t.until(formattedEnd) : ""}
+              {formattedEnd && !inGrace ? t.until(formattedEnd) : ""}
               {t.sandbox}
             </span>
           </>
@@ -99,6 +105,9 @@ export function PlansView({
           </>
         )}
       </p>
+      <Link href="/plans/status" className={buttonVariants({ variant: "outline", className: "-mt-6 w-fit" })}>
+        {t.details}
+      </Link>
 
       <PlanCards
         plans={plans}

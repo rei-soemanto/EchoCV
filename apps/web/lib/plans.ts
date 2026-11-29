@@ -1,4 +1,10 @@
+import billing from "@echocv/shared/billing.json";
+
 import type { Locale } from "@/lib/i18n/locale";
+
+export const GRACE_DAYS = billing.graceDays;
+const DAY_MS = 86_400_000;
+const PENDING_EXPIRES_MS = billing.pendingPaymentExpiresHours * 3_600_000;
 
 export type PaidPlanId = "sprint" | "premium" | "yearly";
 
@@ -223,6 +229,10 @@ export function formatPlanDate(iso: string | null, locale: Locale = "id"): strin
   }).format(date);
 }
 
+export function graceEndsAt(endsAt: string): string {
+  return new Date(new Date(endsAt).getTime() + GRACE_DAYS * DAY_MS).toISOString();
+}
+
 export function normalizeActivePlan(
   subscription: { plan_id?: unknown; starts_at?: unknown; ends_at?: unknown } | null | undefined,
   nowMs = Date.now(),
@@ -232,7 +242,7 @@ export function normalizeActivePlan(
   }
   const endsAt = typeof subscription.ends_at === "string" ? subscription.ends_at : null;
   const endsMs = endsAt ? new Date(endsAt).getTime() : NaN;
-  if (!endsAt || Number.isNaN(endsMs) || endsMs <= nowMs) {
+  if (!endsAt || Number.isNaN(endsMs) || endsMs + GRACE_DAYS * DAY_MS <= nowMs) {
     return FREE_ACTIVE_PLAN;
   }
   return {
@@ -242,7 +252,72 @@ export function normalizeActivePlan(
   };
 }
 
+export type PlanPhase = "free" | "active" | "grace";
+
+export type PlanStatus = {
+  phase: PlanPhase;
+  planId: PlanId;
+  startsAt: string | null;
+  endsAt: string | null;
+  graceEndsAt: string | null;
+  usedFraction: number;
+  daysLeft: number;
+  graceUsedFraction: number;
+  graceDaysLeft: number;
+};
+
+const clamp = (value: number) => Math.min(1, Math.max(0, value));
+
+export function planStatus(active: ActivePlan, nowMs = Date.now()): PlanStatus {
+  if (active.plan_id === "free" || !active.ends_at) {
+    return {
+      phase: "free",
+      planId: "free",
+      startsAt: null,
+      endsAt: null,
+      graceEndsAt: null,
+      usedFraction: 0,
+      daysLeft: 0,
+      graceUsedFraction: 0,
+      graceDaysLeft: 0,
+    };
+  }
+  const endsMs = new Date(active.ends_at).getTime();
+  const startsMs = active.starts_at ? new Date(active.starts_at).getTime() : endsMs;
+  const graceMs = GRACE_DAYS * DAY_MS;
+  const inGrace = nowMs >= endsMs;
+  return {
+    phase: inGrace ? "grace" : "active",
+    planId: active.plan_id,
+    startsAt: active.starts_at,
+    endsAt: active.ends_at,
+    graceEndsAt: graceEndsAt(active.ends_at),
+    usedFraction: endsMs > startsMs ? clamp((nowMs - startsMs) / (endsMs - startsMs)) : 1,
+    daysLeft: Math.max(0, Math.ceil((endsMs - nowMs) / DAY_MS)),
+    graceUsedFraction: inGrace ? clamp((nowMs - endsMs) / graceMs) : 0,
+    graceDaysLeft: inGrace ? Math.max(0, Math.ceil((endsMs + graceMs - nowMs) / DAY_MS)) : GRACE_DAYS,
+  };
+}
+
+export type PaymentOrder = {
+  id: string;
+  plan_id: string;
+  amount_idr: number;
+  status: string;
+  created_at: string;
+  paid_at: string | null;
+};
+
+export type PaymentOutcome = "approved" | "declined" | "pending";
+
+export function paymentOutcome(order: Pick<PaymentOrder, "status" | "created_at">, nowMs = Date.now()): PaymentOutcome {
+  if (order.status === "paid") return "approved";
+  if (order.status === "failed" || order.status === "expired") return "declined";
+  return nowMs - new Date(order.created_at).getTime() > PENDING_EXPIRES_MS ? "declined" : "pending";
+}
+
 export function isMidtransUrl(url: string): boolean {
+
   try {
     const parsed = new URL(url);
     return (

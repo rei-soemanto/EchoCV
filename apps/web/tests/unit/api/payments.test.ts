@@ -26,7 +26,7 @@ function table(name: string) {
     }
     const matched = (db[name] ?? []).filter((row) => filters.every((f) => f(row)));
     if (op === "update") matched.forEach((row) => Object.assign(row, payload));
-    if (sortBy) matched.sort((a, b) => Number(a[sortBy as string]) - Number(b[sortBy as string]));
+    if (sortBy) matched.sort((a, b) => String(a[sortBy as string]).localeCompare(String(b[sortBy as string])));
     return matched.map((row) => ({ ...row }));
   };
   const query = {
@@ -34,12 +34,17 @@ function table(name: string) {
     insert: (value: Row) => ((op = "insert"), (payload = value), query),
     update: (value: Row) => ((op = "update"), (payload = value), query),
     eq: (c: string, v: unknown) => (filters.push((r) => r[c] === v), query),
+    gt: (c: string, v: string) => (filters.push((r) => typeof r[c] === "string" && (r[c] as string) > v), query),
+    not: (c: string) => (filters.push((r) => r[c] !== null && r[c] !== undefined), query),
     order: (c: string) => ((sortBy = c), query),
+    limit: () => query,
     maybeSingle: async () => ({ data: run()[0] ?? null, error: null }),
     then: (resolve: (value: unknown) => unknown) => resolve({ data: run(), error: null }),
   };
   return query;
 }
+
+vi.mock("server-only", () => ({}));
 
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({ auth: { getUser: async () => ({ data: { user } }) }, from: table }),
@@ -93,11 +98,12 @@ beforeEach(() => {
   });
   db = {
     plans: [
-      { id: "sprint", name: "Sprint Pass", price_idr: 15000, duration_days: 7, active: true },
-      { id: "premium", name: "Premium", price_idr: 29000, duration_days: 30, active: true },
+      { id: "sprint", name: "Sprint Pass", price_idr: 15000, duration_days: 7, active: true, grace_days: 0 },
+      { id: "premium", name: "Premium", price_idr: 29000, duration_days: 30, active: true, grace_days: 7 },
     ],
     payment_orders: [{ id: "o1", user_id: ALICE, plan_id: "sprint", amount_idr: 15000, status: "pending" }],
     subscriptions: [],
+    subscription_periods: [],
   };
 });
 
@@ -150,6 +156,55 @@ describe("POST /api/checkout", () => {
     const sent = JSON.parse(String(snapCalls[0].init.body));
     expect(sent.transaction_details).toEqual({ order_id: body.order_id, gross_amount: 15000 });
     expect(new Headers(snapCalls[0].init.headers).get("authorization")).toBe(`Basic ${Buffer.from(`${SERVER_KEY}:`).toString("base64")}`);
+  });
+
+  it("stores the Snap token so the same order can be reopened", async () => {
+    const body = await (await buy({ plan_id: "sprint" })).json();
+    expect(db.payment_orders.at(-1)).toMatchObject({ id: body.order_id, snap_token: "snap-token" });
+  });
+
+  it("hands back a still-pending order for the same plan instead of creating a second one", async () => {
+    const recent = new Date(Date.now() - 3_600_000).toISOString();
+    db.payment_orders.push({
+      id: "open-1", user_id: ALICE, plan_id: "premium", amount_idr: 29000, status: "pending", created_at: recent,
+      snap_token: "old-token", snap_redirect_url: "https://app.sandbox.midtrans.com/snap/v4/redirection/old",
+    });
+    const before = db.payment_orders.length;
+    const body = await (await buy({ plan_id: "premium" })).json();
+    expect(body).toMatchObject({ order_id: "open-1", token: "old-token", reused: true });
+    expect(db.payment_orders).toHaveLength(before);
+    expect(snapCalls).toHaveLength(0);
+  });
+
+  it("creates a new order when the open one is too old to reuse", async () => {
+    const old = new Date(Date.now() - 30 * 3_600_000).toISOString();
+    db.payment_orders.push({
+      id: "open-old", user_id: ALICE, plan_id: "premium", amount_idr: 29000, status: "pending", created_at: old,
+      snap_token: "old-token", snap_redirect_url: "https://app.sandbox.midtrans.com/snap/v4/redirection/old",
+    });
+    const body = await (await buy({ plan_id: "premium" })).json();
+    expect(body.order_id).toMatch(/^echocv-premium-/);
+  });
+
+  it("refuses Sprint Pass while Premium is still before its due date", async () => {
+    const day = 86_400_000;
+    db.subscription_periods.push({
+      user_id: ALICE, plan_id: "premium",
+      starts_at: new Date(Date.now() - 10 * day).toISOString(), ends_at: new Date(Date.now() + 20 * day).toISOString(),
+    });
+    const response = await buy({ plan_id: "sprint" });
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({ code: "downgrade_locked" });
+    expect(snapCalls).toHaveLength(0);
+  });
+
+  it("allows Sprint Pass again once Premium is in its grace period", async () => {
+    const day = 86_400_000;
+    db.subscription_periods.push({
+      user_id: ALICE, plan_id: "premium",
+      starts_at: new Date(Date.now() - 33 * day).toISOString(), ends_at: new Date(Date.now() - 3 * day).toISOString(),
+    });
+    expect((await buy({ plan_id: "sprint" })).status).toBe(201);
   });
 
   it("never trusts a price sent by the browser", async () => {
@@ -244,24 +299,44 @@ describe("POST /api/payments/midtrans", () => {
 });
 
 describe("GET /api/plan", () => {
+  const day = 86_400_000;
+  const period = (plan: string, startDays: number, endDays: number) => ({
+    user_id: ALICE,
+    plan_id: plan,
+    starts_at: new Date(Date.now() + startDays * day).toISOString(),
+    ends_at: new Date(Date.now() + endDays * day).toISOString(),
+  });
+
   it("is free without a subscription", async () => {
     expect(await (await currentPlan()).json()).toEqual({ plan_id: "free", starts_at: null, ends_at: null });
   });
 
-  it("returns the active plan and its end date", async () => {
-    const endsAt = new Date(Date.now() + 86_400_000).toISOString();
-    db.subscriptions.push({ user_id: ALICE, plan_id: "premium", starts_at: new Date().toISOString(), ends_at: endsAt });
-    expect(await (await currentPlan()).json()).toMatchObject({ plan_id: "premium", ends_at: endsAt });
+  it("returns the current period and the plans queued after it", async () => {
+    db.subscription_periods.push(period("premium", -10, 20), { ...period("premium", 20, 50) });
+    const body = await (await currentPlan()).json();
+    expect(body).toMatchObject({ plan_id: "premium", phase: "active", grace_days: 7 });
+    expect(body.queued).toHaveLength(1);
+    expect(body.chain_ends_at).toBe(db.subscription_periods[1].ends_at);
   });
 
-  it("keeps the plan during the grace period after it ends", async () => {
-    const endsAt = new Date(Date.now() - 2 * 86_400_000).toISOString();
-    db.subscriptions.push({ user_id: ALICE, plan_id: "premium", starts_at: "2026-01-01T00:00:00Z", ends_at: endsAt });
-    expect(await (await currentPlan()).json()).toMatchObject({ plan_id: "premium", ends_at: endsAt, in_grace: true });
+  it("keeps Premium during its grace period after it ends", async () => {
+    db.subscription_periods.push(period("premium", -32, -2));
+    expect(await (await currentPlan()).json()).toMatchObject({ plan_id: "premium", phase: "grace" });
+  });
+
+  it("gives Sprint Pass no grace period", async () => {
+    db.subscription_periods.push(period("sprint", -8, -1));
+    expect((await (await currentPlan()).json()).plan_id).toBe("free");
+  });
+
+  it("gives a cancelled subscription no grace period", async () => {
+    db.subscription_periods.push(period("premium", -32, -2));
+    db.subscriptions.push({ user_id: ALICE, plan_id: "premium", cancelled_at: new Date(Date.now() - 10 * day).toISOString() });
+    expect((await (await currentPlan()).json()).plan_id).toBe("free");
   });
 
   it("falls back to free once the grace period has ended", async () => {
-    db.subscriptions.push({ user_id: ALICE, plan_id: "sprint", starts_at: "2026-01-01T00:00:00Z", ends_at: "2026-01-08T00:00:00Z" });
+    db.subscription_periods.push(period("premium", -40, -10));
     expect((await (await currentPlan()).json()).plan_id).toBe("free");
   });
 

@@ -2,7 +2,6 @@ import billing from "@echocv/shared/billing.json";
 
 import type { Locale } from "@/lib/i18n/locale";
 
-export const GRACE_DAYS = billing.graceDays;
 const DAY_MS = 86_400_000;
 const PENDING_EXPIRES_MS = billing.pendingPaymentExpiresHours * 3_600_000;
 
@@ -32,6 +31,13 @@ export type ActivePlan = {
   plan_id: PlanId;
   starts_at: string | null;
   ends_at: string | null;
+  phase?: "active" | "grace";
+  chain_ends_at?: string | null;
+  grace_days?: number;
+  grace_ends_at?: string | null;
+  cancelled?: boolean;
+  queued?: { plan_id: PaidPlanId; starts_at: string; ends_at: string }[];
+  sprint_locked_until?: string | null;
 };
 
 export type CheckoutOrder = {
@@ -153,6 +159,10 @@ const FETCH_COPY = {
     sandboxOff: "Pembayaran sandbox Midtrans belum diaktifkan di server ini.",
     midtransDown: "Layanan pembayaran Midtrans belum merespons. Coba lagi sebentar lagi.",
     payFailed: "Pembayaran belum bisa dimulai. Coba lagi sebentar lagi.",
+    locked: (until: string | null) =>
+      `Sprint Pass bisa dibeli setelah paket Premium atau Tahunan Anda berakhir${until ? ` pada ${until}` : ""}.`,
+    cancelFailed: "Langganan belum bisa dibatalkan. Coba lagi sebentar lagi.",
+    nothingToCancel: "Tidak ada langganan Premium atau Tahunan yang bisa dibatalkan.",
   },
   en: {
     offline: "The connection dropped. Check your internet, then try again.",
@@ -164,6 +174,10 @@ const FETCH_COPY = {
     sandboxOff: "The Midtrans sandbox payment is not turned on for this server.",
     midtransDown: "The Midtrans payment service is not responding. Try again in a moment.",
     payFailed: "The payment could not be started. Try again in a moment.",
+    locked: (until: string | null) =>
+      `Sprint Pass can be bought once your Premium or Yearly plan reaches its due date${until ? ` on ${until}` : ""}.`,
+    cancelFailed: "The subscription could not be cancelled. Try again in a moment.",
+    nothingToCancel: "There is no Premium or Yearly subscription to cancel.",
   },
 };
 
@@ -229,37 +243,100 @@ export function formatPlanDate(iso: string | null, locale: Locale = "id"): strin
   }).format(date);
 }
 
-export function graceEndsAt(endsAt: string): string {
-  return new Date(new Date(endsAt).getTime() + GRACE_DAYS * DAY_MS).toISOString();
-}
+export type PlanPhase = "free" | "active" | "grace";
 
-export function normalizeActivePlan(
-  subscription: { plan_id?: unknown; starts_at?: unknown; ends_at?: unknown } | null | undefined,
+export type PlanPeriod = { plan_id: PaidPlanId; starts_at: string; ends_at: string };
+
+const iso = (ms: number) => new Date(ms).toISOString();
+const ms = (value: string) => new Date(value).getTime();
+
+export function computeActivePlan(
+  input: {
+    periods: { plan_id: unknown; starts_at: unknown; ends_at: unknown }[];
+    cancelledAt: string | null;
+    graceDays: Record<string, number>;
+  },
   nowMs = Date.now(),
 ): ActivePlan {
-  if (!subscription || typeof subscription.plan_id !== "string" || !isPaidPlanId(subscription.plan_id)) {
-    return FREE_ACTIVE_PLAN;
-  }
-  const endsAt = typeof subscription.ends_at === "string" ? subscription.ends_at : null;
-  const endsMs = endsAt ? new Date(endsAt).getTime() : NaN;
-  if (!endsAt || Number.isNaN(endsMs) || endsMs + GRACE_DAYS * DAY_MS <= nowMs) {
-    return FREE_ACTIVE_PLAN;
-  }
-  return {
-    plan_id: subscription.plan_id,
-    starts_at: typeof subscription.starts_at === "string" ? subscription.starts_at : null,
-    ends_at: endsAt,
+  const periods = input.periods
+    .filter(
+      (p): p is PlanPeriod =>
+        typeof p.plan_id === "string" &&
+        isPaidPlanId(p.plan_id) &&
+        typeof p.starts_at === "string" &&
+        typeof p.ends_at === "string" &&
+        ms(p.ends_at) > ms(p.starts_at),
+    )
+    .sort((a, b) => ms(a.starts_at) - ms(b.starts_at));
+  if (!periods.length) return FREE_ACTIVE_PLAN;
+
+  const last = periods.reduce((a, b) => (ms(b.ends_at) >= ms(a.ends_at) ? b : a));
+  const chainEnd = ms(last.ends_at);
+  const graceDays = input.graceDays[last.plan_id] ?? 0;
+  const graceEnd = !input.cancelledAt && graceDays > 0 ? chainEnd + graceDays * DAY_MS : null;
+  const lockEnds = periods
+    .filter((p) => (input.graceDays[p.plan_id] ?? 0) > 0 && ms(p.ends_at) > nowMs)
+    .map((p) => ms(p.ends_at));
+  const shared = {
+    chain_ends_at: last.ends_at,
+    grace_days: graceEnd === null ? 0 : graceDays,
+    grace_ends_at: graceEnd === null ? null : iso(graceEnd),
+    cancelled: Boolean(input.cancelledAt),
+    sprint_locked_until: lockEnds.length ? iso(Math.max(...lockEnds)) : null,
   };
+
+  const current = periods.find((p) => ms(p.starts_at) <= nowMs && nowMs < ms(p.ends_at));
+  if (current) {
+    return {
+      plan_id: current.plan_id,
+      starts_at: current.starts_at,
+      ends_at: current.ends_at,
+      phase: "active",
+      queued: periods.filter((p) => ms(p.starts_at) > nowMs),
+      ...shared,
+    };
+  }
+  if (nowMs >= chainEnd && graceEnd !== null && nowMs < graceEnd) {
+    return { plan_id: last.plan_id, starts_at: last.starts_at, ends_at: last.ends_at, phase: "grace", queued: [], ...shared };
+  }
+  return FREE_ACTIVE_PLAN;
 }
 
-export type PlanPhase = "free" | "active" | "grace";
+export function normalizeActivePlan(body: unknown): ActivePlan {
+  if (!body || typeof body !== "object" || Array.isArray(body)) return FREE_ACTIVE_PLAN;
+  const raw = body as Record<string, unknown>;
+  const text = (value: unknown) => (typeof value === "string" ? value : null);
+  if (typeof raw.plan_id !== "string" || !isPaidPlanId(raw.plan_id)) return FREE_ACTIVE_PLAN;
+  const queued = Array.isArray(raw.queued)
+    ? (raw.queued as Record<string, unknown>[]).filter(
+        (p): p is PlanPeriod =>
+          typeof p?.plan_id === "string" && isPaidPlanId(p.plan_id) && !!text(p.starts_at) && !!text(p.ends_at),
+      )
+    : [];
+  return {
+    plan_id: raw.plan_id,
+    starts_at: text(raw.starts_at),
+    ends_at: text(raw.ends_at),
+    phase: raw.phase === "grace" ? "grace" : "active",
+    chain_ends_at: text(raw.chain_ends_at) ?? text(raw.ends_at),
+    grace_days: typeof raw.grace_days === "number" ? raw.grace_days : 0,
+    grace_ends_at: text(raw.grace_ends_at),
+    cancelled: raw.cancelled === true,
+    queued,
+    sprint_locked_until: text(raw.sprint_locked_until),
+  };
+}
 
 export type PlanStatus = {
   phase: PlanPhase;
   planId: PlanId;
   startsAt: string | null;
   endsAt: string | null;
+  chainEndsAt: string | null;
   graceEndsAt: string | null;
+  graceDays: number;
+  cancelled: boolean;
+  queued: PlanPeriod[];
   usedFraction: number;
   daysLeft: number;
   graceUsedFraction: number;
@@ -269,34 +346,48 @@ export type PlanStatus = {
 const clamp = (value: number) => Math.min(1, Math.max(0, value));
 
 export function planStatus(active: ActivePlan, nowMs = Date.now()): PlanStatus {
-  if (active.plan_id === "free" || !active.ends_at) {
+  const phase: PlanPhase = active.plan_id === "free" || !active.ends_at ? "free" : (active.phase ?? "active");
+  if (phase === "free" || !active.ends_at) {
     return {
       phase: "free",
       planId: "free",
       startsAt: null,
       endsAt: null,
+      chainEndsAt: null,
       graceEndsAt: null,
+      graceDays: 0,
+      cancelled: false,
+      queued: [],
       usedFraction: 0,
       daysLeft: 0,
       graceUsedFraction: 0,
       graceDaysLeft: 0,
     };
   }
-  const endsMs = new Date(active.ends_at).getTime();
-  const startsMs = active.starts_at ? new Date(active.starts_at).getTime() : endsMs;
-  const graceMs = GRACE_DAYS * DAY_MS;
-  const inGrace = nowMs >= endsMs;
+  const endsMs = ms(active.ends_at);
+  const startsMs = active.starts_at ? ms(active.starts_at) : endsMs;
+  const chainEndsAt = active.chain_ends_at ?? active.ends_at;
+  const graceEndMs = active.grace_ends_at ? ms(active.grace_ends_at) : null;
+  const graceSpan = graceEndMs === null ? 0 : graceEndMs - ms(chainEndsAt);
   return {
-    phase: inGrace ? "grace" : "active",
+    phase,
     planId: active.plan_id,
     startsAt: active.starts_at,
     endsAt: active.ends_at,
-    graceEndsAt: graceEndsAt(active.ends_at),
+    chainEndsAt,
+    graceEndsAt: active.grace_ends_at ?? null,
+    graceDays: active.grace_days ?? 0,
+    cancelled: active.cancelled ?? false,
+    queued: active.queued ?? [],
     usedFraction: endsMs > startsMs ? clamp((nowMs - startsMs) / (endsMs - startsMs)) : 1,
     daysLeft: Math.max(0, Math.ceil((endsMs - nowMs) / DAY_MS)),
-    graceUsedFraction: inGrace ? clamp((nowMs - endsMs) / graceMs) : 0,
-    graceDaysLeft: inGrace ? Math.max(0, Math.ceil((endsMs + graceMs - nowMs) / DAY_MS)) : GRACE_DAYS,
+    graceUsedFraction: phase === "grace" && graceSpan > 0 ? clamp((nowMs - ms(chainEndsAt)) / graceSpan) : 0,
+    graceDaysLeft: phase === "grace" && graceEndMs !== null ? Math.max(0, Math.ceil((graceEndMs - nowMs) / DAY_MS)) : 0,
   };
+}
+
+export function sprintLocked(active: ActivePlan, nowMs = Date.now()): boolean {
+  return Boolean(active.sprint_locked_until && ms(active.sprint_locked_until) > nowMs);
 }
 
 export type PaymentOrder = {
@@ -341,11 +432,12 @@ export function hasSubscriptionActivated(
   expectedPlanId: PaidPlanId,
 ): boolean {
   if (current.plan_id === "free" || !current.ends_at) return false;
-  if (baseline.plan_id === "free") return current.plan_id === expectedPlanId;
-  if (baseline.ends_at) {
-    return new Date(current.ends_at).getTime() > new Date(baseline.ends_at).getTime();
+  const currentEnd = current.chain_ends_at ?? current.ends_at;
+  const baselineEnd = baseline.chain_ends_at ?? baseline.ends_at;
+  if (baseline.plan_id === "free" || !baselineEnd) {
+    return current.plan_id === expectedPlanId || (current.queued ?? []).some((p) => p.plan_id === expectedPlanId);
   }
-  return current.plan_id === expectedPlanId;
+  return new Date(currentEnd).getTime() > new Date(baselineEnd).getTime();
 }
 
 export function initialCheckoutStage(params: {
@@ -388,19 +480,7 @@ export async function fetchCurrentPlan(
   if (!body || typeof body !== "object" || Array.isArray(body)) {
     return { ok: false, message: t.planUnreadable };
   }
-  const rawId = typeof body.plan_id === "string" ? body.plan_id : null;
-  const planId: PlanId = isPaidPlanId(rawId) ? rawId : "free";
-  return {
-    ok: true,
-    plan:
-      planId === "free"
-        ? FREE_ACTIVE_PLAN
-        : {
-            plan_id: planId,
-            starts_at: typeof body.starts_at === "string" ? body.starts_at : null,
-            ends_at: typeof body.ends_at === "string" ? body.ends_at : null,
-          },
-  };
+  return { ok: true, plan: normalizeActivePlan(body) };
 }
 
 export async function createCheckout(
@@ -419,6 +499,12 @@ export async function createCheckout(
   }
   if (res.status === 401) {
     return { ok: false, status: 401, message: t.signedOutPay };
+  }
+  if (res.status === 409) {
+    const locked = (await res.json().catch(() => null)) as { code?: string; until?: string } | null;
+    if (locked?.code === "downgrade_locked") {
+      return { ok: false, status: 409, message: t.locked(formatPlanDate(locked.until ?? null, locale)) };
+    }
   }
   if (res.status === 400 || res.status === 404) {
     return { ok: false, status: res.status, message: t.unknownPlan };
@@ -454,4 +540,18 @@ export async function createCheckout(
       redirect_url: body.redirect_url,
     },
   };
+}
+
+export async function cancelSubscription(
+  fetcher: typeof fetch = fetch,
+  locale: Locale = "id",
+): Promise<{ ok: true; endsAt: string } | { ok: false; message: string }> {
+  const t = FETCH_COPY[locale];
+  const res = await fetcher("/api/plan/cancel", { method: "POST" }).catch(() => null);
+  if (!res) return { ok: false, message: t.offline };
+  if (res.status === 401) return { ok: false, message: t.signedOutPlan };
+  if (res.status === 409) return { ok: false, message: t.nothingToCancel };
+  const body = (await res.json().catch(() => null)) as { ends_at?: unknown } | null;
+  if (!res.ok || typeof body?.ends_at !== "string") return { ok: false, message: t.cancelFailed };
+  return { ok: true, endsAt: body.ends_at };
 }

@@ -1,11 +1,11 @@
 import {
   mergeServerPlans,
-  normalizeActivePlan,
   PLANS,
   type ActivePlan,
   type ServerPlan,
 } from "@/lib/plans";
 import { getLocale } from "@/lib/i18n/server";
+import { loadActivePlan } from "@/lib/db/plan-state";
 import { createClient } from "@/lib/supabase/server";
 
 import { PlansView } from "./plans-view";
@@ -32,12 +32,7 @@ export default async function PlansPage() {
 
   let initialActive: ActivePlan = { plan_id: "free", starts_at: null, ends_at: null };
   if (auth.user) {
-    const { data: subscription } = await supabase
-      .from("subscriptions")
-      .select("plan_id, starts_at, ends_at")
-      .eq("user_id", auth.user.id)
-      .maybeSingle();
-    initialActive = normalizeActivePlan(subscription);
+    initialActive = await loadActivePlan(supabase, auth.user.id);
   }
 
   return <PlansView initialPlans={initialPlans} initialActive={initialActive} />;

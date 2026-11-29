@@ -1,5 +1,6 @@
 {
-  "version": "0.1.0",
-  "graceDays": 7,
-  "pendingPaymentExpiresHours": 24
+  "version": "0.2.0",
+  "note": "Grace days live per plan in the plans table (grace_days), because the database applies them when a payment completes.",
+  "pendingPaymentExpiresHours": 24,
+  "reusePendingOrderHours": 23
 }

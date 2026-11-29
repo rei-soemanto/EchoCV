@@ -1,4 +1,8 @@
+import billing from "@echocv/shared/billing.json";
+
 import { basicAuth, midtransServerKey, newOrderId, parsePlanRequest, snapRequestBody, snapUrl, type PaidPlan } from "@/lib/db/payments";
+import { loadActivePlan } from "@/lib/db/plan-state";
+import { sprintLocked } from "@/lib/plans";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -23,11 +27,37 @@ export async function POST(request: Request) {
 
   const { data: plan } = await supabase
     .from("plans")
-    .select("id, name, price_idr, duration_days")
+    .select("id, name, price_idr, duration_days, grace_days")
     .eq("id", planId)
     .eq("active", true)
     .maybeSingle();
   if (!plan) return Response.json({ error: "That plan does not exist." }, { status: 404 });
+
+  if (Number(plan.grace_days) === 0) {
+    const active = await loadActivePlan(supabase, auth.user.id);
+    if (sprintLocked(active)) {
+      return Response.json(
+        { error: "This plan is available once the current plan reaches its due date.", code: "downgrade_locked", until: active.sprint_locked_until },
+        { status: 409 },
+      );
+    }
+  }
+
+  const reuseSince = new Date(Date.now() - billing.reusePendingOrderHours * 3_600_000).toISOString();
+  const { data: open } = await admin
+    .from("payment_orders")
+    .select("id, snap_token, snap_redirect_url")
+    .eq("user_id", auth.user.id)
+    .eq("plan_id", plan.id)
+    .eq("status", "pending")
+    .gt("created_at", reuseSince)
+    .not("snap_token", "is", null)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (open?.snap_token && open.snap_redirect_url) {
+    return Response.json({ order_id: open.id, token: open.snap_token, redirect_url: open.snap_redirect_url, reused: true });
+  }
 
   const orderId = newOrderId(plan.id);
   const { error: orderError } = await admin
@@ -53,5 +83,11 @@ export async function POST(request: Request) {
     return Response.json({ error: "The payment service refused the order. Try again." }, { status: 502 });
   }
 
+  await admin
+    .from("payment_orders")
+    .update({ snap_token: body.token, snap_redirect_url: body.redirect_url })
+    .eq("id", orderId);
+
   return Response.json({ order_id: orderId, token: body.token, redirect_url: body.redirect_url }, { status: 201 });
+
 }

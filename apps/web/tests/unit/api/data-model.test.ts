@@ -74,7 +74,7 @@ describe("data model migrations", () => {
       `select relname, relrowsecurity from pg_class
        where relnamespace = 'public'::regnamespace and relkind = 'r'`,
     );
-    expect(rows.length).toBe(12);
+    expect(rows.length).toBe(13);
     expect(rows.every((row) => row.relrowsecurity)).toBe(true);
   });
 
@@ -113,8 +113,29 @@ describe("plans and payments", () => {
       [userId],
     );
 
+  const periods = (userId: string) =>
+    db.query<{ plan_id: string; starts: number; ends: number }>(
+      `select plan_id, round(extract(epoch from starts_at - now()) / 86400)::int as starts,
+              round(extract(epoch from ends_at - now()) / 86400)::int as ends
+       from public.subscription_periods where user_id = $1 order by starts_at`,
+      [userId],
+    );
+  const chain = async (userId: string, planId: string, startDays: number, endDays: number, reset = true) => {
+    if (reset) await db.exec("truncate public.subscription_periods, public.subscriptions;");
+    await db.query(
+      `insert into public.subscriptions (user_id, plan_id, starts_at, ends_at)
+       values ($1, $2, now() + make_interval(days => $3), now() + make_interval(days => $4))`,
+      [userId, planId, startDays, endDays],
+    );
+    await db.query(
+      `insert into public.subscription_periods (user_id, plan_id, starts_at, ends_at)
+       values ($1, $2, now() + make_interval(days => $3), now() + make_interval(days => $4))`,
+      [userId, planId, startDays, endDays],
+    );
+  };
+
   beforeEach(async () => {
-    await db.exec("truncate public.payment_orders, public.subscriptions;");
+    await db.exec("truncate public.subscription_periods, public.payment_orders, public.subscriptions;");
   });
 
   it("lets anyone read the three paid plans but nobody change them", async () => {
@@ -153,12 +174,86 @@ describe("plans and payments", () => {
     expect((await subscription(alice)).rows).toEqual([{ plan_id: "sprint", days: 7 }]);
   });
 
-  it("adds a new purchase on top of the time still left", async () => {
+  it("queues a purchase made while a plan is running after that plan", async () => {
     await order("o1", alice);
     await order("o2", alice, "premium", 29000);
     await db.query("select public.complete_payment('o1', null)");
     await db.query("select public.complete_payment('o2', null)");
     expect((await subscription(alice)).rows).toEqual([{ plan_id: "premium", days: 37 }]);
+    expect((await periods(alice)).rows).toEqual([
+      { plan_id: "sprint", starts: 0, ends: 7 },
+      { plan_id: "premium", starts: 7, ends: 37 },
+    ]);
+  });
+
+  it("gives only Premium and Yearly a 7-day grace period", async () => {
+    const { rows } = await db.query<{ id: string; grace_days: number }>("select id, grace_days from public.plans order by price_idr");
+    expect(rows).toEqual([
+      { id: "sprint", grace_days: 0 },
+      { id: "premium", grace_days: 7 },
+      { id: "yearly", grace_days: 7 },
+    ]);
+  });
+
+  it("counts a renewal during the grace period from the old due date", async () => {
+    await chain(alice, "premium", -33, -3);
+    await order("o1", alice, "yearly", 299000);
+    await db.query("select public.complete_payment('o1', null)");
+    expect((await periods(alice)).rows.at(-1)).toEqual({ plan_id: "yearly", starts: -3, ends: 362 });
+  });
+
+  it("starts Sprint Pass bought during a grace period on the payment day", async () => {
+    await chain(alice, "premium", -33, -3);
+    await order("o1", alice);
+    await db.query("select public.complete_payment('o1', null)");
+    expect((await periods(alice)).rows.at(-1)).toEqual({ plan_id: "sprint", starts: 0, ends: 7 });
+  });
+
+  it("starts from the payment day once Sprint Pass or the grace period has ended", async () => {
+    await chain(alice, "sprint", -8, -1);
+    await order("o1", alice, "premium", 29000);
+    await db.query("select public.complete_payment('o1', null)");
+    expect((await periods(alice)).rows.at(-1)).toEqual({ plan_id: "premium", starts: 0, ends: 30 });
+    await chain(alice, "premium", -40, -10);
+    await order("o2", alice, "premium", 29000);
+    await db.query("select public.complete_payment('o2', null)");
+    expect((await periods(alice)).rows.at(-1)).toEqual({ plan_id: "premium", starts: 0, ends: 30 });
+  });
+
+  it("lets a user cancel a running Premium or Yearly plan once, without a grace period afterwards", async () => {
+    await chain(alice, "premium", -10, 20);
+    const first = await asUser(alice, () => db.query<{ ends: string | null }>("select public.cancel_subscription() as ends"));
+    const again = await asUser(alice, () => db.query<{ ends: string | null }>("select public.cancel_subscription() as ends"));
+    expect(first.rows[0].ends).not.toBeNull();
+    expect(again.rows[0].ends).toBeNull();
+    await db.exec(`update public.subscriptions set ends_at = now() - interval '2 days'`);
+    await order("o1", alice, "premium", 29000);
+    await db.query("select public.complete_payment('o1', null)");
+    expect((await periods(alice)).rows.at(-1)).toEqual({ plan_id: "premium", starts: 0, ends: 30 });
+  });
+
+  it("brings the grace period back when a cancelled user buys again", async () => {
+    await chain(alice, "premium", -10, 20);
+    await asUser(alice, () => db.query("select public.cancel_subscription()"));
+    await order("o1", alice, "yearly", 299000);
+    await db.query("select public.complete_payment('o1', null)");
+    const { rows } = await db.query<{ cancelled: boolean }>("select cancelled_at is not null as cancelled from public.subscriptions");
+    expect(rows).toEqual([{ cancelled: false }]);
+    expect((await periods(alice)).rows.at(-1)).toEqual({ plan_id: "yearly", starts: 20, ends: 385 });
+  });
+
+  it("does not cancel Sprint Pass or a plan already in its grace period", async () => {
+    await chain(alice, "sprint", -2, 5);
+    expect((await asUser(alice, () => db.query<{ ends: string | null }>("select public.cancel_subscription() as ends"))).rows[0].ends).toBeNull();
+    await chain(alice, "premium", -33, -3);
+    expect((await asUser(alice, () => db.query<{ ends: string | null }>("select public.cancel_subscription() as ends"))).rows[0].ends).toBeNull();
+  });
+
+  it("shows a user only their own plan periods", async () => {
+    await chain(alice, "premium", -10, 20);
+    await chain(bob, "sprint", -1, 6, false);
+    const seen = await asUser(alice, () => db.query<{ plan_id: string }>("select plan_id from public.subscription_periods"));
+    expect(seen.rows).toEqual([{ plan_id: "premium" }]);
   });
 
   it("does not let signed-in users run the activation themselves", async () => {

@@ -1,11 +1,11 @@
-import { amountMatches, midtransServerKey, parseNotification, paymentOutcome, signatureMatches } from "@/lib/db/payments";
+import { amountMatches, midtransSignatureKey, parseNotification, paymentOutcome, signatureMatches } from "@/lib/db/payments";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 const MAX_BODY_BYTES = 16_384;
 
 export async function POST(request: Request) {
-  const serverKey = midtransServerKey();
-  if (!serverKey) return Response.json({ error: "Payments are not set up on this server." }, { status: 503 });
+  const signatureKey = midtransSignatureKey();
+  if (!signatureKey) return Response.json({ error: "Payments are not set up on this server." }, { status: 503 });
 
   const text = await request.text();
   if (text.length > MAX_BODY_BYTES) return Response.json({ error: "Too large." }, { status: 413 });
@@ -17,7 +17,7 @@ export async function POST(request: Request) {
   }
   const notification = parseNotification(raw);
   if (!notification) return Response.json({ error: "Not a Midtrans notification." }, { status: 400 });
-  if (!signatureMatches(notification, serverKey)) return Response.json({ error: "Bad signature." }, { status: 401 });
+  if (!signatureMatches(notification, signatureKey)) return Response.json({ error: "Bad signature." }, { status: 401 });
 
   const admin = createAdminClient();
   const { data: order, error } = await admin

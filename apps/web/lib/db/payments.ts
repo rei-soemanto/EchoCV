@@ -21,6 +21,10 @@ export function midtransServerKey(): string | null {
   return process.env.MIDTRANS_SERVER_KEY || null;
 }
 
+export function midtransSignatureKey(): string | null {
+  return process.env.MIDTRANS_SIGNATURE_KEY || midtransServerKey();
+}
+
 export function snapUrl(): string {
   return process.env.MIDTRANS_IS_PRODUCTION === "true" ? PRODUCTION_SNAP_URL : SANDBOX_SNAP_URL;
 }
@@ -46,9 +50,9 @@ export function parseNotification(body: unknown): MidtransNotification | null {
   return record as MidtransNotification;
 }
 
-export function signatureMatches(notification: MidtransNotification, serverKey: string): boolean {
+export function signatureMatches(notification: MidtransNotification, signatureKey: string): boolean {
   const expected = createHash("sha512")
-    .update(notification.order_id + notification.status_code + notification.gross_amount + serverKey)
+    .update(notification.order_id + notification.status_code + notification.gross_amount + signatureKey)
     .digest("hex");
   const given = Buffer.from(notification.signature_key.toLowerCase());
   const wanted = Buffer.from(expected);

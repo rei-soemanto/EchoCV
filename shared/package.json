@@ -9,6 +9,7 @@
     "./labels.json": "./labels.json",
     "./speech.json": "./speech.json",
     "./session.json": "./session.json",
+    "./billing.json": "./billing.json",
     "./thresholds.json": "./thresholds.json",
     "./inappropriate-words.json": "./inappropriate-words.json",
     "./schemas/*": "./schemas/*"

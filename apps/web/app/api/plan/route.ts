@@ -1,3 +1,4 @@
+import { graceEndsAt, normalizeActivePlan } from "@/lib/plans";
 import { createClient } from "@/lib/supabase/server";
 
 export async function GET() {
@@ -12,8 +13,10 @@ export async function GET() {
     .maybeSingle();
   if (error) return Response.json({ error: "Could not load your plan." }, { status: 500 });
 
-  if (!subscription || new Date(subscription.ends_at).getTime() <= Date.now()) {
+  const active = normalizeActivePlan(subscription);
+  if (active.plan_id === "free" || !active.ends_at) {
     return Response.json({ plan_id: "free", starts_at: null, ends_at: null });
   }
-  return Response.json(subscription);
+  const inGrace = new Date(active.ends_at).getTime() <= Date.now();
+  return Response.json({ ...active, in_grace: inGrace, grace_ends_at: graceEndsAt(active.ends_at) });
 }

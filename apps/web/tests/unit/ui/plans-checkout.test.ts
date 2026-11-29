@@ -134,6 +134,12 @@ describe("formatting and plan lookup helpers", () => {
         { plan_id: "sprint", starts_at: "2026-11-20T00:00:00Z", ends_at: "2026-11-27T00:00:00Z" },
         now,
       ),
+    ).toMatchObject({ plan_id: "sprint", ends_at: "2026-11-27T00:00:00Z" });
+    expect(
+      normalizeActivePlan(
+        { plan_id: "sprint", starts_at: "2026-11-13T00:00:00Z", ends_at: "2026-11-20T00:00:00Z" },
+        now,
+      ),
     ).toEqual({ plan_id: "free", starts_at: null, ends_at: null });
     expect(
       normalizeActivePlan(

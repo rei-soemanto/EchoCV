@@ -32,10 +32,8 @@ type Phase =
   | "guide"
   | "prep"
   | "recording"
-  | "sending"
   | "skipping"
   | "review"
-  | "retry"
   | "rerecord"
   | "finishing"
   | "finish_failed";
@@ -66,16 +64,26 @@ const COPY = defineCopy({
     almostDone: "Hampir selesai",
     question: (n: number) => `Pertanyaan ${n}`,
     howItWorks: "Cara kerja ruang wawancara",
-    skippedTitle: "Ada pertanyaan yang Anda lewati",
+    skippedTitle: "Ada jawaban yang perlu Anda selesaikan",
+    backgroundSending: (n: number) => `${n} jawaban sedang dianalisis di latar belakang. Anda bisa lanjut menjawab.`,
+    backgroundFailed: (questions: string) =>
+      `Jawaban pertanyaan ${questions} belum terkirim. Anda bisa mengirimnya lagi di akhir sesi.`,
+    waitingAnswers: (n: number) => `Menunggu ${n} jawaban selesai dianalisis…`,
+    skippedItem: "Dilewati",
+    failedItem: "Belum terkirim",
+    leaveWarning: "Jawaban Anda masih dikirim.",
+    sendFailed: "Jawaban belum terkirim. Periksa koneksi internet, lalu kirim ulang.",
     allAnswered: "Semua pertanyaan sudah dijawab.",
-    reviewText: "Jawab sekarang jika sudah siap, atau selesaikan sesi. Pertanyaan yang dilewati tidak dinilai.",
+    reviewText:
+      "Jawab pertanyaan yang dilewati atau kirim ulang jawaban yang belum terkirim, lalu selesaikan sesi. Pertanyaan tanpa jawaban tidak dinilai.",
     answerNow: "Jawab sekarang",
     guide1: (seconds: number) => `Anda punya ${seconds} detik untuk bersiap, lalu perekaman mulai sendiri. Tekan `,
     guide1b: " jika sudah siap lebih cepat.",
     guide2: (minutes: number) => `Jawab sampai ${minutes} menit sambil melihat kamera, lalu tekan `,
     guide3a: " bisa dipakai sekali per pertanyaan. ",
     guide3b: " melanjutkan tanpa jawaban; Anda bisa kembali menjawabnya sebelum sesi selesai.",
-    guide4: "Video dianalisis di perangkat ini. Hanya suara dan angka hasil analisis yang dikirim.",
+    guide4:
+      "Video dianalisis di perangkat ini. Hanya suara dan angka hasil analisis yang dikirim, di latar belakang, jadi Anda bisa langsung lanjut ke pertanyaan berikutnya.",
     prepText: "Tarik napas, lalu jawab dengan urutan: Situasi, Tugas, Aksi, Hasil. Perekaman mulai otomatis saat hitungan selesai.",
     recordText: (minutes: number) => `Jawab dengan tenang. Perekaman berhenti otomatis setelah ${minutes} menit.`,
     preparingCamera: "Menyiapkan kamera dan analisis…",
@@ -125,16 +133,27 @@ const COPY = defineCopy({
     almostDone: "Almost done",
     question: (n: number) => `Question ${n}`,
     howItWorks: "How the interview room works",
-    skippedTitle: "You skipped some questions",
+    skippedTitle: "Some answers need your attention",
+    backgroundSending: (n: number) =>
+      `${n} answer${n === 1 ? " is" : "s are"} being analysed in the background. You can keep answering.`,
+    backgroundFailed: (questions: string) =>
+      `The answer to question ${questions} was not sent. You can send it again at the end of the session.`,
+    waitingAnswers: (n: number) => `Waiting for ${n} answer${n === 1 ? "" : "s"} to finish analysing…`,
+    skippedItem: "Skipped",
+    failedItem: "Not sent",
+    leaveWarning: "Your answers are still being sent.",
+    sendFailed: "The answer was not sent. Check your internet connection, then send it again.",
     allAnswered: "All questions are answered.",
-    reviewText: "Answer them now if you are ready, or finish the session. Skipped questions are not scored.",
+    reviewText:
+      "Answer the skipped questions or resend the answers that were not sent, then finish the session. Questions without an answer are not scored.",
     answerNow: "Answer now",
     guide1: (seconds: number) => `You have ${seconds} seconds to prepare, then recording starts by itself. Press `,
     guide1b: " if you are ready sooner.",
     guide2: (minutes: number) => `Answer for up to ${minutes} minutes while looking at the camera, then press `,
     guide3a: " can be used once per question. ",
     guide3b: " moves on without an answer; you can come back to it before the session ends.",
-    guide4: "Your video is analysed on this device. Only your voice and the analysis numbers are sent.",
+    guide4:
+      "Your video is analysed on this device. Only your voice and the analysis numbers are sent, in the background, so you can move straight on to the next question.",
     prepText: "Take a breath, then answer in this order: Situation, Task, Action, Result. Recording starts when the countdown ends.",
     recordText: (minutes: number) => `Answer calmly. Recording stops by itself after ${minutes} minutes.`,
     preparingCamera: "Preparing the camera and analysis…",
@@ -160,6 +179,15 @@ const COPY = defineCopy({
     restart: "Restart answer",
   },
 });
+
+type Job = {
+  status: "sending" | "failed" | "done";
+  audio: Blob;
+  metrics: VisualMetrics | null;
+  ticket?: UploadTicket;
+  next?: "retry" | "rerecord";
+  message?: string;
+};
 
 const PREP_MS = sessionSettings.prepSeconds * 1000;
 const MAX_MS = sessionSettings.maxAnswerSeconds * 1000;
@@ -193,6 +221,9 @@ export function InterviewRoom({
   const [handled, setHandled] = useState<Set<number>>(() => new Set(initialHandled));
   const [skipped, setSkipped] = useState<Set<number>>(() => new Set(initialSkipped));
   const [notices, setNotices] = useState<{ face: boolean; posture: boolean } | null>(null);
+  const [jobs, setJobs] = useState<Record<number, Job>>({});
+  const jobsRef = useRef<Record<number, Job>>({});
+  const sends = useRef(new Map<number, Promise<void>>());
 
   const models = useRef<{ face: FaceModel | null; posture: PostureModels | null } | null>(null);
   const phaseStart = useRef(0);
@@ -203,7 +234,6 @@ export function InterviewRoom({
     stopLoops: () => void;
     startedAt: number;
   } | null>(null);
-  const pending = useRef<{ ticket?: UploadTicket; audio: Blob; metrics: VisualMetrics | null } | null>(null);
   const skipping = useRef(false);
   const supabase = useRef<ReturnType<typeof createClient> | null>(null);
 
@@ -299,29 +329,93 @@ export function InterviewRoom({
     go("finish_failed");
   }, [copy, go, router, sessionId]);
 
+  const setJob = useCallback((i: number, job: Job | null) => {
+    const next = { ...jobsRef.current };
+    if (job) next[i] = job;
+    else delete next[i];
+    jobsRef.current = next;
+    setJobs(next);
+  }, []);
+
+  const send = useCallback(
+    (i: number, answer: { audio: Blob; metrics: VisualMetrics | null; ticket?: UploadTicket }) => {
+      const base = { audio: answer.audio, metrics: answer.metrics, ticket: answer.ticket };
+      setJob(i, { ...base, status: "sending" });
+      const run = (
+        answer.ticket
+          ? completeUpload(answer.ticket, answer.metrics, fetch, locale)
+          : submitAnswer(
+              { sessionQuestionId: questions[i].id, audio: answer.audio, metrics: answer.metrics },
+              async (ticket, audio, contentType) =>
+                sb().storage.from(ticket.bucket).uploadToSignedUrl(ticket.path, ticket.token, audio, { contentType }),
+              fetch,
+              locale,
+            )
+      )
+        .catch((): SubmitResult => ({ ok: false, next: "retry", ticket: answer.ticket, message: copy.sendFailed }))
+        .then((result: SubmitResult) => {
+        if (jobsRef.current[i]?.audio !== answer.audio) return;
+        setJob(
+          i,
+          result.ok
+            ? { ...base, status: "done" }
+            : {
+                ...base,
+                status: "failed",
+                ticket: result.next === "retry" ? (result.ticket ?? answer.ticket) : undefined,
+                next: result.next,
+                message: result.message,
+              },
+        );
+      });
+      sends.current.set(i, run);
+      return run;
+    },
+    [copy, locale, questions, setJob],
+  );
+
+  const failedOthers = (except: number) =>
+    Object.entries(jobsRef.current).some(([i, job]) => job.status === "failed" && Number(i) !== except);
+
+  const wrapUp = useCallback(async () => {
+    go("finishing");
+    setMessage(null);
+    await Promise.allSettled([...sends.current.values()]);
+    if (Object.values(jobsRef.current).some((job) => job.status === "failed")) return go("review");
+    await finish();
+  }, [finish, go]);
+
+  const finishAnyway = useCallback(async () => {
+    go("finishing");
+    setMessage(null);
+    await Promise.allSettled([...sends.current.values()]);
+    await finish();
+  }, [finish, go]);
+
   const nextQuestion = useCallback(
     (outcome: "answered" | "skipped") => {
-      pending.current = null;
       setMessage(null);
       const nowHandled = new Set(handled).add(index);
       const nowSkipped = new Set(skipped);
-      if (outcome === "skipped") nowSkipped.add(index);
-      else nowSkipped.delete(index);
+      if (outcome === "skipped") {
+        nowSkipped.add(index);
+        setJob(index, null);
+      } else nowSkipped.delete(index);
       setHandled(nowHandled);
       setSkipped(nowSkipped);
       const next = questions.findIndex((_, i) => i > index && !nowHandled.has(i));
       if (next !== -1) {
         setIndex(next);
         go("prep");
-      } else if (nowSkipped.size) {
+      } else if (nowSkipped.size || failedOthers(index)) {
         setIndex(questions.length);
         go("review");
       } else {
         setIndex(questions.length);
-        void finish();
+        void wrapUp();
       }
     },
-    [finish, go, handled, index, questions, skipped],
+    [go, handled, index, questions, setJob, skipped, wrapUp],
   );
 
   const revisit = useCallback(
@@ -333,45 +427,24 @@ export function InterviewRoom({
     [go],
   );
 
-  const handle = useCallback((result: SubmitResult) => {
-    if (result.ok) return nextQuestion("answered");
-    if (pending.current) pending.current.ticket = result.ticket;
-    setMessage(result.message);
-    go(result.next);
-  }, [go, nextQuestion]);
-
   const finishAnswer = useCallback(async () => {
     if (!take.current) return;
-    go("sending");
     const done = await endTake(true);
     if (!done) {
       setMessage(copy.notSaved);
       return go("rerecord");
     }
-    pending.current = { ...done };
-    handle(await submitAnswer(
-      { sessionQuestionId: question.id, audio: done.audio, metrics: done.metrics },
-      async (ticket, audio, contentType) =>
-        sb().storage.from(ticket.bucket).uploadToSignedUrl(ticket.path, ticket.token, audio, { contentType }),
-      fetch,
-      locale,
-    ));
-  }, [copy, endTake, go, handle, locale, question]);
+    void send(index, done);
+    nextQuestion("answered");
+  }, [copy, endTake, go, index, nextQuestion, send]);
 
-  const resend = useCallback(async () => {
-    const p = pending.current;
-    if (!p) return;
-    go("sending");
-    handle(p.ticket
-      ? await completeUpload(p.ticket, p.metrics, fetch, locale)
-      : await submitAnswer(
-          { sessionQuestionId: question.id, audio: p.audio, metrics: p.metrics },
-          async (ticket, audio, contentType) =>
-            sb().storage.from(ticket.bucket).uploadToSignedUrl(ticket.path, ticket.token, audio, { contentType }),
-          fetch,
-          locale,
-        ));
-  }, [go, handle, locale, question]);
+  const resend = useCallback(
+    (i: number) => {
+      const job = jobsRef.current[i];
+      if (job) void send(i, job);
+    },
+    [send],
+  );
 
   const skip = useCallback(async () => {
     if (skipping.current) return;
@@ -395,6 +468,19 @@ export function InterviewRoom({
     setRestarted((s) => new Set(s).add(index));
     startTake();
   }, [endTake, index, startTake]);
+
+  const sendingCount = Object.values(jobs).filter((job) => job.status === "sending").length;
+  const failedJobs = Object.entries(jobs)
+    .filter(([, job]) => job.status === "failed")
+    .map(([i]) => Number(i));
+  const attention = [...new Set([...skipped, ...failedJobs])].sort((a, b) => a - b);
+
+  useEffect(() => {
+    if (!sendingCount) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [sendingCount]);
 
   const ready = status === "ready" && hasCamera && hasMic && notices !== null && baseline !== undefined;
   useEffect(() => {
@@ -464,7 +550,7 @@ export function InterviewRoom({
     phase === "prep" ? formatClock(PREP_MS - elapsed) : phase === "recording" ? formatClock(elapsed) : "--:--";
   const total = questions.length;
   const shown = Math.min(index + 1, total);
-  const busy = phase === "sending" || phase === "finishing";
+  const busy = phase === "finishing";
   const guide = phase === "guide";
   const review = phase === "review";
 
@@ -514,27 +600,47 @@ export function InterviewRoom({
                 {copy.reviewText}
               </p>
               <ul className="flex flex-col">
-                {[...skipped]
-                  .sort((a, b) => a - b)
-                  .map((i) => (
+                {attention.map((i) => {
+                  const job = jobs[i];
+                  const failed = job?.status === "failed";
+                  return (
                     <li
                       key={i}
                       className="flex flex-wrap items-center justify-between gap-4 border-b border-border-default py-3"
                     >
-                      <span className="text-body min-w-0 flex-1">
-                        <span className="text-ink-secondary">{copy.question(i + 1)}: </span>
-                        {questions[i].question_text}
+                      <span className="flex min-w-0 flex-1 flex-col gap-1">
+                        <span className="text-body">
+                          <span className="text-ink-secondary">{copy.question(i + 1)}: </span>
+                          {questions[i].question_text}
+                        </span>
+                        <span className="text-body-sm flex flex-wrap items-center gap-2 text-ink-secondary">
+                          <Badge tone={failed ? "danger" : "neutral"}>{failed ? copy.failedItem : copy.skippedItem}</Badge>
+                          {failed && job.message}
+                        </span>
                       </span>
-                      <button
-                        type="button"
-                        onClick={() => revisit(i)}
-                        className={buttonVariants({ variant: "outline" })}
-                      >
-                        {copy.answerNow}
-                      </button>
+                      <span className="flex flex-wrap items-center gap-3">
+                        {failed && job.next === "retry" && (
+                          <button type="button" onClick={() => resend(i)} className={buttonVariants()}>
+                            {copy.resend}
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => revisit(i)}
+                          className={buttonVariants({ variant: "outline" })}
+                        >
+                          {failed ? copy.rerecord : copy.answerNow}
+                        </button>
+                      </span>
                     </li>
-                  ))}
+                  );
+                })}
               </ul>
+              {sendingCount > 0 && (
+                <p role="status" className="text-body-sm text-ink-secondary">
+                  {copy.backgroundSending(sendingCount)}
+                </p>
+              )}
             </div>
           ) : guide ? (
             <ol className="text-body flex list-decimal flex-col gap-3 pl-6 text-ink-secondary">
@@ -578,18 +684,27 @@ export function InterviewRoom({
                   {copy.goodText}
                 </p>
               ))}
+            {!busy && !review && sendingCount > 0 && (
+              <p role="status" className="text-body-sm flex items-center gap-3 text-ink-secondary">
+                <span className="size-4 shrink-0 rounded-full border-2 border-surface-accent border-t-transparent animate-spin" />
+                {copy.backgroundSending(sendingCount)}
+              </p>
+            )}
+            {!busy && !review && failedJobs.length > 0 && (
+              <p role="status" className="text-body-sm text-ink-danger">
+                {copy.backgroundFailed(failedJobs.map((i) => i + 1).join(", "))}
+              </p>
+            )}
             {busy && (
               <div className="flex flex-col gap-3 rounded-lg border border-border-default bg-surface-card p-6 shadow-xs">
                 <div className="flex items-center gap-3">
                   <div className="size-5 shrink-0 rounded-full border-2 border-surface-accent border-t-transparent animate-spin" />
                   <p className="text-h3 font-semibold text-ink-primary">
-                    {phase === "finishing" ? copy.finishing : copy.analysingAnswer}
+                    {sendingCount > 0 ? copy.waitingAnswers(sendingCount) : copy.finishing}
                   </p>
                 </div>
                 <p className="text-body-sm text-ink-secondary">
-                  {phase === "finishing"
-                    ? copy.finishingText
-                    : copy.sendingText}
+                  {sendingCount > 0 ? copy.sendingText : copy.finishingText}
                 </p>
               </div>
             )}
@@ -648,18 +763,14 @@ export function InterviewRoom({
             {busy ? copy.analysingShort : copy.finishAnswer}
           </button>
         )}
-        {phase === "retry" && (
-          <button type="button" onClick={resend} className={buttonVariants()}>
-            {copy.resend}
-          </button>
-        )}
+
         {phase === "rerecord" && (
           <button type="button" onClick={startTake} className={buttonVariants()}>
             {copy.rerecord}
           </button>
         )}
         {review && (
-          <button type="button" onClick={finish} className={buttonVariants()}>
+          <button type="button" onClick={finishAnyway} className={buttonVariants()}>
             <Image src="/icons/arrow-right.svg" alt="" width={20} height={20} />
             {copy.finish}
           </button>
@@ -669,7 +780,8 @@ export function InterviewRoom({
             {copy.finish}
           </button>
         )}
-        {(phase === "prep" || phase === "recording" || phase === "retry" || phase === "rerecord") && (
+        {(phase === "prep" || phase === "recording" || phase === "rerecord") && (
+
           <button type="button" onClick={skip} className={buttonVariants({ variant: "outline" })}>
             {copy.skip}
           </button>

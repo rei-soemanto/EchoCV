@@ -254,7 +254,13 @@ describe("GET /api/plan", () => {
     expect(await (await currentPlan()).json()).toMatchObject({ plan_id: "premium", ends_at: endsAt });
   });
 
-  it("falls back to free once the plan has ended", async () => {
+  it("keeps the plan during the grace period after it ends", async () => {
+    const endsAt = new Date(Date.now() - 2 * 86_400_000).toISOString();
+    db.subscriptions.push({ user_id: ALICE, plan_id: "premium", starts_at: "2026-01-01T00:00:00Z", ends_at: endsAt });
+    expect(await (await currentPlan()).json()).toMatchObject({ plan_id: "premium", ends_at: endsAt, in_grace: true });
+  });
+
+  it("falls back to free once the grace period has ended", async () => {
     db.subscriptions.push({ user_id: ALICE, plan_id: "sprint", starts_at: "2026-01-01T00:00:00Z", ends_at: "2026-01-08T00:00:00Z" });
     expect((await (await currentPlan()).json()).plan_id).toBe("free");
   });

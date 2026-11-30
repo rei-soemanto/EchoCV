@@ -1,4 +1,10 @@
-import { keepsMedia, removeStoredFiles, type StoredUpload } from "@/lib/db/retention";
+import {
+  keepsMedia,
+  mediaExpiresAt,
+  readRetentionSetting,
+  removeStoredFiles,
+  type StoredUpload,
+} from "@/lib/db/retention";
 import { createClient } from "@/lib/supabase/server";
 
 const OPTIONAL = ["model_training", "hr_rater_sharing"] as const;
@@ -42,12 +48,15 @@ export async function PATCH(request: Request) {
   if (!keepsMedia(consents)) {
     const { data: kept } = await supabase
       .from("uploads")
-      .select("id, bucket, storage_path")
+      .select("id, bucket, storage_path, created_at")
       .eq("user_id", auth.user.id)
       .eq("kind", "audio")
       .eq("status", "processed")
       .is("deleted_at", null);
-    const uploads = (kept ?? []) as StoredUpload[];
+    const days = (await readRetentionSetting(supabase, "answer_media_days")) ?? 0;
+    const uploads = ((kept ?? []) as StoredUpload[]).filter(
+      (upload) => mediaExpiresAt(upload.created_at, days) <= new Date(),
+    );
     if (uploads.length && (await removeStoredFiles(supabase, uploads))) {
       await supabase
         .from("uploads")

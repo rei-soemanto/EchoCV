@@ -27,7 +27,7 @@ export async function GET(request: Request) {
     profile: profile.data,
     consents: consents.data,
     ...Object.fromEntries(TABLES.map((table, index) => [table, rows[index].data ?? []])),
-    note: "Answer audio and videos are files in private storage and are not included. Uploaded videos are always deleted after analysis.",
+    note: "Answer audio and videos are files in private storage and are not included. They are deleted automatically 7 days after analysis, except audio you agreed to keep.",
   };
 
   if (format === "pdf") {

@@ -2,7 +2,7 @@ import sessionSettings from "@echocv/shared/session.json";
 
 import type { Language } from "@/lib/db/sessions";
 import type { SpeechMetrics } from "@/lib/db/speech";
-import { AUDIO_BUCKET, isUuid, type VisualMetrics } from "@/lib/db/uploads";
+import { isUuid, type VisualMetrics } from "@/lib/db/uploads";
 import { DEFAULT_LLM_MODEL, scoreContent, type ContentResult } from "@/lib/llm/gemini";
 import { inappropriateWords } from "@/lib/scoring/inappropriate";
 import { buildReport, type ScoredAnswer } from "@/lib/scoring/report";
@@ -18,8 +18,6 @@ import {
   type Scores,
 } from "@/lib/scoring/score";
 import { createClient } from "@/lib/supabase/server";
-
-type Supabase = Awaited<ReturnType<typeof createClient>>;
 
 const MIN_WORDS_FOR_CONTENT = 3;
 
@@ -37,33 +35,6 @@ type AnswerRow = {
   } | null;
   content_status: string;
 };
-
-async function deleteAudioUnlessKept(supabase: Supabase, userId: string, answerIds: string[]) {
-  const { data: consents } = await supabase
-    .from("consents")
-    .select("model_training, hr_rater_sharing")
-    .eq("user_id", userId)
-    .maybeSingle();
-  if (consents?.model_training || consents?.hr_rater_sharing) return;
-
-  const { data: uploads } = await supabase
-    .from("uploads")
-    .select("id, storage_path")
-    .eq("bucket", AUDIO_BUCKET)
-    .in("answer_id", answerIds)
-    .neq("status", "deleted");
-  if (!uploads?.length) return;
-
-  const { error } = await supabase.storage.from(AUDIO_BUCKET).remove(uploads.map((upload) => upload.storage_path));
-  if (error) return;
-  await supabase
-    .from("uploads")
-    .update({ status: "deleted", deleted_at: new Date().toISOString() })
-    .in(
-      "id",
-      uploads.map((upload) => upload.id),
-    );
-}
 
 export async function POST(request: Request) {
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
@@ -187,12 +158,6 @@ export async function POST(request: Request) {
     { onConflict: "session_id" },
   );
   if (saveError) return Response.json({ error: "Could not save the report." }, { status: 500 });
-
-  await deleteAudioUnlessKept(
-    supabase,
-    auth.user.id,
-    analyzed.map((answer) => answer.id),
-  );
 
   return Response.json(report, { status: 201 });
 }

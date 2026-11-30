@@ -1,4 +1,5 @@
 import numpy as np
+import pytest
 
 from app.vision.clothing import (
     center_square,
@@ -31,6 +32,7 @@ def test_top_person_is_the_most_confident_detection():
 
 
 def test_crop_tensor_has_the_model_input_shape():
+    pytest.importorskip("cv2")
     rgb = np.full((480, 640, 3), 255, dtype=np.uint8)
     tensor = crop_tensor(rgb, (100, 50, 400, 450), 224)
     assert tensor.shape == (1, 3, 224, 224)

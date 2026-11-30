@@ -19,8 +19,9 @@ function table(name: string) {
   let op: "select" | "update" = "select";
   let payload: Row = {};
   let max = Infinity;
+  let start = 0;
   const run = () => {
-    const matched = (db[name] ?? []).filter((row) => filters.every((f) => f(row))).slice(0, max);
+    const matched = (db[name] ?? []).filter((row) => filters.every((f) => f(row))).slice(start, start + max);
     if (op === "update") matched.forEach((row) => Object.assign(row, payload));
     return matched;
   };
@@ -31,7 +32,8 @@ function table(name: string) {
     in: (c: string, v: unknown[]) => (filters.push((r) => v.includes(r[c])), query),
     is: (c: string, v: unknown) => (filters.push((r) => r[c] === v), query),
     lt: (c: string, v: string) => (filters.push((r) => String(r[c]) < v), query),
-    limit: (n: number) => ((max = n), query),
+    order: () => query,
+    range: (from: number, to: number) => ((start = from), (max = to - from + 1), query),
     maybeSingle: async () => ({ data: run()[0] ?? null, error: null }),
     then: (resolve: (value: unknown) => unknown) => resolve({ data: run(), error: null }),
   };
@@ -93,7 +95,7 @@ const upload = (id: string, userId: string, overrides: Partial<StoredUpload> = {
   bucket: "answer-audio",
   storage_path: `${userId}/s/a/${id}.webm`,
   status: "processed",
-  created_at: hoursAgo(48),
+  created_at: hoursAgo(8 * 24),
   deleted_at: null,
   ...overrides,
 });
@@ -117,7 +119,10 @@ beforeEach(() => {
     answers: [{ id: "a1", user_id: ALICE, transcript: "I built an API" }],
     uploads: [upload("u1", ALICE), upload("u2", BOB)],
     reports: [{ id: "r1", user_id: ALICE, overall_score: 70 }],
-    retention_settings: [{ key: "leftover_media_hours", value: "24" }],
+    retention_settings: [
+      { key: "leftover_media_hours", value: "24" },
+      { key: "answer_media_days", value: "7" },
+    ],
   };
 });
 
@@ -135,17 +140,21 @@ describe("retention rules", () => {
     expect(isKeptAudio(upload("x", ALICE, { status: "pending" }), consent)).toBe(false);
   });
 
-  it("expires leftover files older than the limit and spares kept or recent ones", () => {
+  it("keeps analysed media for 7 days and leftovers for 24 hours, sparing consented audio (BR-05)", () => {
     const consents = new Map([[ALICE, { model_training: true, hr_rater_sharing: false }]]);
+    const video = { kind: "video" as const, bucket: "answer-videos" };
     const uploads = [
       upload("kept", ALICE),
-      upload("abandoned", ALICE, { status: "pending" }),
-      upload("no-consent", BOB),
-      upload("recent", BOB, { created_at: hoursAgo(2) }),
+      upload("abandoned", ALICE, { status: "pending", created_at: hoursAgo(25) }),
+      upload("week-old", BOB),
+      upload("six-days", BOB, { created_at: hoursAgo(6 * 24) }),
+      upload("recent-pending", BOB, { status: "pending", created_at: hoursAgo(2) }),
       upload("gone", BOB, { deleted_at: hoursAgo(1) }),
-      upload("video", ALICE, { kind: "video", bucket: "answer-videos", status: "failed" }),
+      upload("old-video", ALICE, video),
+      upload("new-video", ALICE, { ...video, created_at: hoursAgo(48) }),
     ];
-    expect(expiredUploads(uploads, consents, NOW, 24).map((u) => u.id)).toEqual(["abandoned", "no-consent", "video"]);
+    const limits = { leftoverHours: 24, answerMediaDays: 7 };
+    expect(expiredUploads(uploads, consents, NOW, limits).map((u) => u.id)).toEqual(["abandoned", "week-old", "old-video"]);
   });
 });
 
@@ -232,6 +241,12 @@ describe("PATCH /api/consents (UC-10 A1, BR-11)", () => {
     expect(db.uploads[1]).toMatchObject({ status: "processed" });
   });
 
+  it("keeps audio younger than 7 days for playback when consent is withdrawn", async () => {
+    db.uploads[0].created_at = new Date().toISOString();
+    expect((await (await change({ model_training: false })).json()).removed_recordings).toBe(0);
+    expect(removed).toEqual([]);
+  });
+
   it("keeps the audio while another keeping consent is still on", async () => {
     const response = await change({ model_training: false, hr_rater_sharing: true });
     expect((await response.json()).removed_recordings).toBe(0);
@@ -257,13 +272,29 @@ describe("/api/retention", () => {
   const call = (authorization?: string) =>
     retention.POST(new Request("http://app.test/api/retention", { method: "POST", headers: authorization ? { authorization } : {} }));
 
-  it("deletes expired leftover files across users and keeps consented audio", async () => {
-    db.uploads.push(upload("u3", ALICE, { status: "pending" }), upload("u4", BOB, { created_at: new Date().toISOString() }));
+  it("deletes expired files across users and keeps consented and recent audio", async () => {
+    const now = new Date().toISOString();
+    db.uploads.push(
+      upload("u3", ALICE, { status: "pending" }),
+      upload("u4", BOB, { created_at: now }),
+      upload("u5", BOB, { created_at: new Date(Date.now() - 48 * 3_600_000).toISOString() }),
+    );
     const response = await call("Bearer cron-secret");
-    expect(await response.json()).toEqual({ deleted: 2, checked: 3, more: false });
+    expect(await response.json()).toEqual({ deleted: 2, checked: 4, more: false });
     expect(removed.flatMap((r) => r.paths).sort()).toEqual([`${ALICE}/s/a/u3.webm`, `${BOB}/s/a/u2.webm`]);
     expect(db.uploads.find((u) => u.id === "u1")).toMatchObject({ deleted_at: null });
     expect(db.uploads.find((u) => u.id === "u2")).toMatchObject({ status: "deleted" });
+  });
+
+  it("reaches expired files behind a full page of files it must keep", async () => {
+    db.uploads = [...Array.from({ length: 500 }, (_, i) => upload(`k${i}`, ALICE)), upload("old", BOB)];
+    expect(await (await call("Bearer cron-secret")).json()).toEqual({ deleted: 1, checked: 501, more: false });
+  });
+
+  it("deletes nothing when a retention setting is missing", async () => {
+    db.retention_settings = [{ key: "leftover_media_hours", value: "24" }];
+    expect((await call("Bearer cron-secret")).status).toBe(500);
+    expect(removed).toEqual([]);
   });
 
   it.each([undefined, "Bearer wrong", "cron-secret"])("refuses the caller with authorization %s", async (header) => {

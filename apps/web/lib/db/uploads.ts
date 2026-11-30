@@ -4,6 +4,7 @@ export const AUDIO_BUCKET = "answer-audio";
 export const VIDEO_BUCKET = "answer-videos";
 export const SIGNED_AUDIO_LINK_SECONDS = 600;
 export const SIGNED_VIDEO_LINK_SECONDS = 1800;
+export const PLAYBACK_LINK_SECONDS = 600;
 export const MAX_VIDEO_BYTES = speech.video.maxMb * 1024 * 1024;
 export const MAX_VIDEO_SECONDS = speech.video.maxSeconds;
 

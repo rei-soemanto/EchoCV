@@ -1,3 +1,5 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+
 export type StoredUpload = {
   id: string;
   user_id: string;
@@ -11,6 +13,8 @@ export type StoredUpload = {
 
 export type MediaConsent = { model_training: boolean; hr_rater_sharing: boolean };
 
+type SettingKey = "leftover_media_hours" | "answer_media_days";
+
 type StorageClient = {
   storage: { from: (bucket: string) => { remove: (paths: string[]) => PromiseLike<{ error: unknown }> } };
 };
@@ -23,19 +27,32 @@ export function isKeptAudio(upload: StoredUpload, consent: MediaConsent | null |
   return upload.kind === "audio" && upload.status === "processed" && keepsMedia(consent);
 }
 
+export type RetentionLimits = { leftoverHours: number; answerMediaDays: number };
+
+export function mediaExpiresAt(createdAt: string, days: number): Date {
+  return new Date(new Date(createdAt).getTime() + days * 86_400_000);
+}
+
 export function expiredUploads(
   uploads: StoredUpload[],
   consentByUser: Map<string, MediaConsent>,
   now: Date,
-  hours: number,
+  { leftoverHours, answerMediaDays }: RetentionLimits,
 ): StoredUpload[] {
-  const cutoff = now.getTime() - hours * 3_600_000;
-  return uploads.filter(
-    (upload) =>
+  return uploads.filter((upload) => {
+    const days = upload.status === "processed" ? answerMediaDays : leftoverHours / 24;
+    return (
       upload.deleted_at === null &&
-      new Date(upload.created_at).getTime() < cutoff &&
-      !isKeptAudio(upload, consentByUser.get(upload.user_id)),
-  );
+      mediaExpiresAt(upload.created_at, days) <= now &&
+      !isKeptAudio(upload, consentByUser.get(upload.user_id))
+    );
+  });
+}
+
+export async function readRetentionSetting(client: Pick<SupabaseClient, "from">, key: SettingKey): Promise<number | null> {
+  const { data } = await client.from("retention_settings").select("value").eq("key", key).maybeSingle();
+  const value = Number(data?.value);
+  return Number.isFinite(value) && value > 0 ? value : null;
 }
 
 export async function removeStoredFiles(client: StorageClient, uploads: Pick<StoredUpload, "bucket" | "storage_path">[]) {

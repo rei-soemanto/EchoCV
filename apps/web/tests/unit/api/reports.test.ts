@@ -108,7 +108,7 @@ beforeEach(() => {
 });
 
 describe("POST /api/reports", () => {
-  it("scores the analysed answers, saves the report and versions, and deletes the audio (BR-05)", async () => {
+  it("scores the analysed answers, saves the report and versions, and keeps the audio for playback (BR-05)", async () => {
     const response = await post({ session_id: SESSION });
     expect(response.status).toBe(201);
     const report = await response.json();
@@ -122,15 +122,8 @@ describe("POST /api/reports", () => {
     expect(db.answers[0]).toMatchObject({ content_status: "scored", rubric_version: "0.3.0" });
     expect(db.answers[0].scores).toMatchObject({ content: 80, content_feedback: { improvement: "Describe the situation first." } });
 
-    expect(removed).toEqual([`${USER}/${SESSION}/a0/x.webm`]);
-    expect(db.uploads[0]).toMatchObject({ status: "deleted" });
-  });
-
-  it.each([["model_training"], ["hr_rater_sharing"]])("keeps the audio when the user opted in to %s", async (consent) => {
-    db.consents[0][consent] = true;
-    expect((await post({ session_id: SESSION })).status).toBe(201);
     expect(removed).toEqual([]);
-    expect(db.uploads[0].status).toBe("processed");
+    expect(db.uploads[0]).toMatchObject({ status: "processed" });
   });
 
   it("saves delivery scores and marks content pending when the LLM is down (UC-06 E1)", async () => {

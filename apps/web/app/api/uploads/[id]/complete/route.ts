@@ -31,6 +31,7 @@ async function analyseVideoInBackground(
 ) {
   const markUpload = (status: string, reason: FailureReason | null = null) =>
     supabase.from("uploads").update({ status, failure_reason: reason }).eq("id", upload.id);
+  let keepForPlayback = false;
   try {
     const result = await analyzeVideo({ videoUrl }, language, answerIndex, {
       timeoutMs: VIDEO_ANALYSIS_BUDGET_MS,
@@ -49,12 +50,15 @@ async function analyseVideoInBackground(
       .eq("id", answerId);
     await markUpload(error ? "failed" : "processed", error ? "server" : null);
     if (error) await supabase.from("answers").update({ status: "failed" }).eq("id", answerId);
+    keepForPlayback = !error;
   } catch (error) {
     await markUpload("failed", failureReason(error));
     await supabase.from("answers").update({ status: "failed" }).eq("id", answerId);
   } finally {
-    const { error } = await supabase.storage.from(VIDEO_BUCKET).remove([upload.storage_path]);
-    if (!error) await supabase.from("uploads").update({ deleted_at: new Date().toISOString() }).eq("id", upload.id);
+    if (!keepForPlayback) {
+      const { error } = await supabase.storage.from(VIDEO_BUCKET).remove([upload.storage_path]);
+      if (!error) await supabase.from("uploads").update({ deleted_at: new Date().toISOString() }).eq("id", upload.id);
+    }
   }
 }
 

@@ -356,7 +356,7 @@ describe("video uploads (upload mode)", () => {
     expect((await start(video)).status).toBe(409);
   });
 
-  it("answers 202 at once, analyses in the background, saves both metrics and deletes the video (BR-05)", async () => {
+  it("answers 202 at once, analyses in the background, saves both metrics and keeps the video for playback (BR-05)", async () => {
     seedVideo();
     const visual = { answerIndex: 1, durationMs: 90000, eyeContactPct: 55, smilePct: 5, events: [] };
     analyzeVid.mockResolvedValue({ speech: { transcript: "hello there" }, visual, baseline: "answer_start" } as never);
@@ -375,8 +375,8 @@ describe("video uploads (upload mode)", () => {
     );
     expect(db.answers[0]).toMatchObject({ status: "analyzed", transcript: "hello there", visual_metrics: visual });
     expect(db.uploads[0].failure_reason).toBeNull();
-    expect(removed).toEqual([`${USER}/${SESSION}/${ANSWER}/v.mp4`]);
-    expect(await (await status(UPLOAD)).json()).toMatchObject({ status: "processed", answer_status: "analyzed", counted: true, file_deleted: true });
+    expect(removed).toEqual([]);
+    expect(await (await status(UPLOAD)).json()).toMatchObject({ status: "processed", answer_status: "analyzed", counted: true, file_deleted: false });
   });
 
   it("marks a failed analysis as not counted and still deletes the video (UC-05)", async () => {

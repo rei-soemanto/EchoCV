@@ -90,11 +90,14 @@ describe("data model migrations", () => {
 });
 
 describe("retention settings", () => {
-  it("lets signed-in users read the leftover media limit but not change it", async () => {
+  it("lets signed-in users read the media retention limits but not change it", async () => {
     const seen = await asUser(alice, () =>
-      db.query<{ key: string; value: string }>("select key, value from public.retention_settings"),
+      db.query<{ key: string; value: string }>("select key, value from public.retention_settings order by key"),
     );
-    expect(seen.rows).toEqual([{ key: "leftover_media_hours", value: "24" }]);
+    expect(seen.rows).toEqual([
+      { key: "answer_media_days", value: "7" },
+      { key: "leftover_media_hours", value: "24" },
+    ]);
     const changed = await asUser(alice, () => db.query("update public.retention_settings set value = 1 returning key"));
     expect(changed.rows).toEqual([]);
   });

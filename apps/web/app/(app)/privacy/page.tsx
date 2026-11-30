@@ -19,8 +19,8 @@ const COPY = {
         "Pada mode Live, video webcam dianalisis langsung di browser. Nol byte rekaman video dikirim ke server.",
       ],
       [
-        "Penghapusan Video Otomatis",
-        "Pada mode Unggah, berkas video langsung dihapus permanen dari server penyimpanan setelah analisis selesai.",
+        "Rekaman Dihapus Otomatis",
+        "Audio jawaban dan video unggahan disimpan 7 hari agar bisa Anda putar ulang di laporan, lalu dihapus permanen secara otomatis.",
       ],
       [
         "Penilaian Tanpa Bias Fisik",
@@ -42,8 +42,8 @@ const COPY = {
         "In Live mode, your webcam video is analysed in the browser. Not a single byte of video is sent to the server.",
       ],
       [
-        "Videos deleted automatically",
-        "In Upload mode, the video file is permanently deleted from storage as soon as the analysis finishes.",
+        "Recordings deleted automatically",
+        "Answer audio and uploaded videos are kept for 7 days so you can play them back in your report, then permanently deleted.",
       ],
       [
         "No scoring of appearance",

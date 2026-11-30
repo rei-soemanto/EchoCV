@@ -70,7 +70,27 @@ def _visual():
         eye_contact_pct=72.5,
         smile_pct=4.0,
         events=[{"type": "slouching", "start_ms": 1000, "end_ms": 5000}],
+        clothing={"label": "formal", "formal_prob": 0.91, "samples": 4},
     )
+
+
+def test_visual_metrics_without_clothing_still_match_the_shared_schema():
+    from app.schemas import VisualMetrics
+
+    shared = json.loads((SCHEMAS / "visual-metrics.schema.json").read_text(encoding="utf-8"))
+    bare = VisualMetrics(answer_index=0, duration_ms=1, eye_contact_pct=0, smile_pct=0, events=[])
+    jsonschema.validate(bare.model_dump(by_alias=True), shared)
+
+
+def test_clothing_fields_match_the_shared_schema():
+    from app.schemas import Clothing
+
+    shared = json.loads((SCHEMAS / "visual-metrics.schema.json").read_text(encoding="utf-8"))
+    theirs = shared["properties"]["clothing"]["anyOf"][1]
+    ours = Clothing.model_json_schema(by_alias=True)
+    assert set(ours["properties"]) == set(theirs["properties"])
+    assert set(ours["required"]) == set(theirs["required"])
+    assert set(ours["properties"]["label"]["enum"]) == set(theirs["properties"]["label"]["enum"])
 
 
 def test_visual_metrics_match_the_shared_schema():

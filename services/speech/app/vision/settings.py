@@ -34,6 +34,16 @@ class YoloSpec:
 
 
 @dataclass(frozen=True)
+class ClothingSpec:
+    file: str
+    input_size: int
+    formal_index: int
+    min_confidence: float
+    sample_every_ms: float
+    crop_pad: float
+
+
+@dataclass(frozen=True)
 class VisionSettings:
     k_x: float
     k_y: float
@@ -61,6 +71,7 @@ class VisionSettings:
     behaviour: YoloSpec
     face_file: str
     model_dir: Path
+    clothing: ClothingSpec | None = None
 
 
 def round_half_up(value: float) -> int:
@@ -82,6 +93,20 @@ def _yolo(model: dict, key: str) -> YoloSpec:
         num_classes=channels - 4 - keypoints * 3,
         num_keypoints=keypoints,
         class_ids=tuple(int(c) for c in classes) if key == "objects" and classes else None,
+    )
+
+
+def _clothing(model: dict | None) -> ClothingSpec | None:
+    if not model:
+        return None
+    classes = {name: int(i) for i, name in model["classes"].items()}
+    return ClothingSpec(
+        file=model["file"],
+        input_size=int(model["inputSize"]),
+        formal_index=classes["formal"],
+        min_confidence=float(model["minConfidence"]),
+        sample_every_ms=float(model["sampleEverySeconds"]) * 1000,
+        crop_pad=float(model["cropPad"]),
     )
 
 
@@ -134,4 +159,5 @@ def vision_settings() -> VisionSettings:
         behaviour=_yolo(models["behaviour"], "behaviour"),
         face_file=models["face"]["file"],
         model_dir=Path(os.environ.get("VISION_MODEL_DIR", DEFAULT_VISION_DIR)),
+        clothing=_clothing(models.get("clothing")),
     )

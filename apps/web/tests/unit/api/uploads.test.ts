@@ -154,6 +154,21 @@ describe("parseVisualMetrics", () => {
     expect(parseVisualMetrics(undefined, 1)).toEqual({ ok: true, value: null });
   });
 
+  it("accepts a clothing result, or null when the clothing model did not run", () => {
+    const clothing = { label: "formal", formalProb: 0.91, samples: 4 };
+    expect(parseVisualMetrics({ ...visual, clothing }, 1)).toEqual({ ok: true, value: { ...visual, clothing } });
+    expect(parseVisualMetrics({ ...visual, clothing: null }, 1).ok).toBe(true);
+  });
+
+  it.each([
+    ["an unknown clothing label", { ...visual, clothing: { label: "smart", formalProb: 0.5, samples: 1 } }],
+    ["a clothing probability over 1", { ...visual, clothing: { label: "formal", formalProb: 1.2, samples: 1 } }],
+    ["a negative clothing sample count", { ...visual, clothing: { label: "casual", formalProb: 0.1, samples: -1 } }],
+    ["an extra clothing field", { ...visual, clothing: { label: "casual", formalProb: 0.1, samples: 1, image: "x" } }],
+  ])("rejects %s", (_name, value) => {
+    expect(parseVisualMetrics(value, 1).ok).toBe(false);
+  });
+
   it.each([
     ["another question's metrics", { ...visual, answerIndex: 0 }],
     ["a percentage over 100", { ...visual, eyeContactPct: 101 }],

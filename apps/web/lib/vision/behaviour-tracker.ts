@@ -1,6 +1,7 @@
 import thresholds from "@echocv/shared/thresholds.json";
 
 import type { BehaviourEvent, BehaviourType } from "./answer-tracker";
+import { clothingSettings, clothingSummary, type ClothingResult } from "./clothing";
 import type { Baseline } from "./eye-contact";
 import type { FaceFeatures } from "./face-features";
 import { classIds, visionManifest } from "./models";
@@ -27,6 +28,7 @@ export type PostureFrame = {
   behaviours: Detection[];
   width: number;
   height: number;
+  clothing?: number | null;
 };
 
 export type BehaviourSource = "pose_rule" | "detector";
@@ -85,6 +87,8 @@ export class BehaviourTracker {
   private readonly flags = new Map<BehaviourType, boolean>();
   private readonly openSince = new Map<BehaviourType, number>();
   private readonly closed: BehaviourEvent[] = [];
+  private readonly clothingProbs: number[] = [];
+  private readonly clothingMinConfidence: number = clothingSettings.minConfidence;
   private baseline: PostureBaseline | null = null;
   private startMs: number | null = null;
   private lastMs = 0;
@@ -104,6 +108,7 @@ export class BehaviourTracker {
   add(frame: PostureFrame): BehaviourType[] {
     this.startMs ??= frame.timeMs;
     this.lastMs = frame.timeMs;
+    if (typeof frame.clothing === "number") this.clothingProbs.push(frame.clothing);
     const detectorFlags = this.detectorFlags(frame.behaviours);
     const poseFlags = frame.face ? this.poseFlags(frame, frame.face) : null;
     const gazeDown = frame.face ? this.gazeDownFlag(frame.face) : null;
@@ -118,6 +123,10 @@ export class BehaviourTracker {
 
   active(): BehaviourType[] {
     return BEHAVIOURS.filter((b) => this.flags.get(b));
+  }
+
+  clothing(): ClothingResult | null {
+    return clothingSummary(this.clothingProbs, this.clothingMinConfidence);
   }
 
   events(endMs: number = this.lastMs): BehaviourEvent[] {

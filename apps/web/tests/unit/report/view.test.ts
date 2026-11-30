@@ -13,6 +13,7 @@ import {
   hasPendingContent,
   loadReport,
   reportEmailHref,
+  sessionClothing,
   sessionStats,
   strongest,
   timecode,
@@ -251,5 +252,38 @@ describe("reportEmailHref", () => {
     expect(body).toContain("- Kecepatan bicara: 60");
     expect(body).toContain("bukan prediksi hasil wawancara kerja");
     expect(body).toContain("https://echocv.test/report/1");
+  });
+});
+
+describe("sessionClothing", () => {
+  const answer = (clothing: { label: "formal" | "casual" | "unsure"; formalProb: number; samples: number } | null) =>
+    ({
+      answerIndex: 0,
+      question: "q",
+      status: "analyzed",
+      speechMetrics: null,
+      visualMetrics: { answerIndex: 0, durationMs: 1, eyeContactPct: 0, smilePct: 0, events: [], clothing },
+      scores: null,
+    }) as ReportView["answers"][number];
+
+  it("weights each answer by its number of samples", () => {
+    const result = sessionClothing([
+      answer({ label: "formal", formalProb: 0.9, samples: 3 }),
+      answer({ label: "casual", formalProb: 0.1, samples: 1 }),
+    ], 0.6);
+    expect(result).toEqual({ label: "formal", formalProb: 0.7, samples: 4 });
+  });
+
+  it("is empty when no answer has a clothing result", () => {
+    expect(sessionClothing([answer(null)], 0.8)).toBeNull();
+    expect(sessionClothing([], 0.8)).toBeNull();
+  });
+
+  it("says unsure when the answers disagree", () => {
+    const result = sessionClothing([
+      answer({ label: "formal", formalProb: 0.95, samples: 2 }),
+      answer({ label: "casual", formalProb: 0.05, samples: 2 }),
+    ], 0.8);
+    expect(result?.label).toBe("unsure");
   });
 });

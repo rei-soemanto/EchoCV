@@ -1,12 +1,12 @@
 import type { InferenceSession, Tensor } from "onnxruntime-web";
 
 import { letterboxFor, type Letterbox } from "./letterbox";
-import { modelUrl, ORT_WASM_URL, visionManifest, type YoloModelKey } from "./models";
+import { modelUrl, ORT_WASM_URL, visionManifest, type OnnxModelKey, type YoloModelKey } from "./models";
 
 export type Backend = "webgpu" | "wasm";
 
 export type YoloModel = {
-  key: YoloModelKey;
+  key: OnnxModelKey;
   session: InferenceSession;
   backend: Backend;
   inputName: string;
@@ -34,7 +34,7 @@ export function backendOrder(webGpu: boolean): Backend[] {
 }
 
 export async function createYoloModel(
-  key: YoloModelKey,
+  key: OnnxModelKey,
   backends: Backend[],
   source: string | Uint8Array = modelUrl(visionManifest.models[key].file),
 ): Promise<YoloModel> {
@@ -72,7 +72,15 @@ export function runYolo(
   input: Float32Array,
   box: Letterbox,
 ): Promise<{ data: Float32Array; dims: readonly number[] }> {
-  const run = pending.then(() => runNow(model, input, box));
+  return runOnnx(model, input, [1, 3, box.inputHeight, box.inputWidth]);
+}
+
+export function runOnnx(
+  model: YoloModel,
+  input: Float32Array,
+  shape: number[],
+): Promise<{ data: Float32Array; dims: readonly number[] }> {
+  const run = pending.then(() => runNow(model, input, shape));
   pending = run.catch(() => undefined);
   return run;
 }
@@ -80,10 +88,10 @@ export function runYolo(
 async function runNow(
   model: YoloModel,
   input: Float32Array,
-  box: Letterbox,
+  shape: number[],
 ): Promise<{ data: Float32Array; dims: readonly number[] }> {
   const ort = await loadOrt();
-  const tensor: Tensor = new ort.Tensor("float32", input, [1, 3, box.inputHeight, box.inputWidth]);
+  const tensor: Tensor = new ort.Tensor("float32", input, shape);
   const outputs = await model.session.run({ [model.inputName]: tensor });
   const output = outputs[model.outputName];
   const data = output.data as Float32Array;

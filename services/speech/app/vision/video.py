@@ -5,6 +5,7 @@ from typing import Protocol
 
 import numpy as np
 
+from app.vision.clothing import OnnxClothing
 from app.vision.face import FaceFeatures, face_features
 from app.vision.posture import Detection
 from app.vision.settings import VisionSettings
@@ -26,6 +27,11 @@ class VisionEngine(Protocol):
     def detect(
         self, rgb: np.ndarray
     ) -> tuple[list[Detection], list[Detection], list[Detection]]: ...
+
+    def clothing(self, rgb: np.ndarray, people: list[Detection]) -> float | None: ...
+
+    @property
+    def clothing_every_ms(self) -> float | None: ...
 
 
 def _token(stream, first: bytes = b"") -> bytes:
@@ -101,7 +107,22 @@ class LocalVisionEngine:
         self.pose = OnnxYolo(str(cfg.model_dir / cfg.pose.file), cfg.pose)
         self.objects = OnnxYolo(str(cfg.model_dir / cfg.objects.file), cfg.objects)
         self.behaviour = OnnxYolo(str(cfg.model_dir / cfg.behaviour.file), cfg.behaviour)
+        clothing_path = cfg.model_dir / cfg.clothing.file if cfg.clothing else None
+        self.clothing_model = (
+            OnnxClothing(str(clothing_path), cfg.clothing)
+            if clothing_path is not None and clothing_path.exists()
+            else None
+        )
         self.landmarker = None
+
+    @property
+    def clothing_every_ms(self) -> float | None:
+        return self.cfg.clothing.sample_every_ms if self.clothing_model is not None else None
+
+    def clothing(self, rgb: np.ndarray, people: list[Detection]) -> float | None:
+        if self.clothing_model is None:
+            return None
+        return self.clothing_model.formal_prob(rgb, people)
 
     def frames(self, path: Path) -> Iterator[tuple[float, np.ndarray]]:
         self.landmarker = self.landmarker_class.create_from_options(self.landmarker_options)
@@ -146,9 +167,16 @@ class LocalVisionEngine:
 
 def video_frames(path: Path, engine: VisionEngine) -> list[Frame]:
     frames = []
+    every_ms = engine.clothing_every_ms
+    next_clothing_ms = 0.0
     for time_ms, rgb in engine.frames(path):
         height, width = rgb.shape[:2]
         people, objects, behaviours = engine.detect(rgb)
+        clothing = None
+        if every_ms is not None and time_ms >= next_clothing_ms and people:
+            clothing = engine.clothing(rgb, people)
+            if clothing is not None:
+                next_clothing_ms = time_ms + every_ms
         frames.append(
             Frame(
                 time_ms=time_ms,
@@ -158,6 +186,7 @@ def video_frames(path: Path, engine: VisionEngine) -> list[Frame]:
                 behaviours=behaviours,
                 width=width,
                 height=height,
+                clothing=clothing,
             )
         )
     if not frames:

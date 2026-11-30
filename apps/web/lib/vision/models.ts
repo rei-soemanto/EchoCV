@@ -6,6 +6,8 @@ export const MEDIAPIPE_WASM_URL = `${MODELS_BASE_URL}mediapipe`;
 
 export type YoloModelKey = "pose" | "objects" | "behaviour";
 
+export type OnnxModelKey = YoloModelKey | "clothing";
+
 export const visionManifest = manifest;
 
 export function modelUrl(file: string): string {

@@ -1,0 +1,16 @@
+{
+  "created": "2026-11-30T04:32:37+00:00",
+  "base_model": "yolo26n-cls.pt (Ultralytics, AGPL-3.0, ImageNet-pretrained)",
+  "commercially_safe_training_data": true,
+  "datasets": [
+    {
+      "name": "Roboflow Clothing Style",
+      "url": "https://universe.roboflow.com/fluxblazesu2022/clothing-style-hoyb3",
+      "licence": "CC BY 4.0",
+      "commercial": true,
+      "use": "train",
+      "caveat": "Image rights follow the original sources. The 'Other' class (traditional and religious dress) is dropped, so no cultural or religious clothing is labelled."
+    }
+  ],
+  "notes": "Upper-body crops, formal vs casual. Feedback only, never scored (BR-09)."
+}

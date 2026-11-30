@@ -30,7 +30,19 @@ export type VisualMetrics = {
   eyeContactPct: number;
   smilePct: number;
   events: { type: string; startMs: number; endMs: number }[];
+  clothing?: { label: "formal" | "casual" | "unsure"; formalProb: number; samples: number } | null;
 };
+
+const CLOTHING_LABELS = ["formal", "casual", "unsure"];
+
+function isClothing(value: unknown): boolean {
+  if (value === undefined || value === null) return true;
+  if (typeof value !== "object" || Array.isArray(value)) return false;
+  const c = value as Record<string, unknown>;
+  const keysOk = Object.keys(c).every((key) => ["label", "formalProb", "samples"].includes(key));
+  const probOk = typeof c.formalProb === "number" && c.formalProb >= 0 && c.formalProb <= 1;
+  return keysOk && CLOTHING_LABELS.includes(c.label as string) && probOk && isCount(c.samples);
+}
 
 type Result<T> = { ok: true; value: T } | { ok: false; error: string };
 
@@ -89,8 +101,9 @@ export function parseVisualMetrics(value: unknown, answerIndex: number): Result<
   const invalid = { ok: false as const, error: "visual_metrics does not match the visual metrics schema." };
   if (typeof value !== "object" || Array.isArray(value)) return invalid;
   const metrics = value as Record<string, unknown>;
-  const allowed = ["answerIndex", "durationMs", "eyeContactPct", "smilePct", "events"];
+  const allowed = ["answerIndex", "durationMs", "eyeContactPct", "smilePct", "events", "clothing"];
   if (Object.keys(metrics).some((key) => !allowed.includes(key))) return invalid;
+  if (!isClothing(metrics.clothing)) return invalid;
   if (metrics.answerIndex !== answerIndex) {
     return { ok: false, error: "visual_metrics.answerIndex does not match this question." };
   }

@@ -59,12 +59,19 @@ class BehaviourEvent(_Wire):
     end_ms: int = Field(ge=0)
 
 
+class Clothing(_Wire):
+    label: Literal["formal", "casual", "unsure"]
+    formal_prob: float = Field(ge=0, le=1)
+    samples: int = Field(ge=0)
+
+
 class VisualMetrics(_Wire):
     answer_index: int = Field(ge=0)
     duration_ms: int = Field(ge=0)
     eye_contact_pct: float = Field(ge=0, le=100)
     smile_pct: float = Field(ge=0, le=100)
     events: list[BehaviourEvent]
+    clothing: Clothing | None = None
 
 
 class VideoAnalysis(_Wire):

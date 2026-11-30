@@ -7,6 +7,7 @@ import Link from "next/link";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { useCalibration } from "@/hooks/use-calibration";
+import { useClothingCheck } from "@/hooks/use-clothing-check";
 import { useMediaCapture } from "@/hooks/use-media-capture";
 import { useLocale } from "@/lib/i18n/client";
 import { defineCopy } from "@/lib/i18n/locale";
@@ -61,6 +62,13 @@ const COPY = defineCopy({
     liveNote: "Mode Live: video Anda dianalisis di perangkat dan tidak dikirim ke server.",
     startInterview: "Mulai wawancara",
     back: "Kembali",
+    clothingChecking: "Memeriksa pakaian…",
+    clothingFormal: "Pakaian terlihat formal",
+    clothingFormalText: "Pakaian Anda sudah terlihat rapi untuk wawancara.",
+    clothingCasual: "Pakaian terlihat kasual",
+    clothingCasualText: "Untuk wawancara, kemeja berkerah atau blazer memberi kesan lebih rapi.",
+    clothingNote: "Ini hanya saran dan tidak dihitung dalam skor latihan.",
+    clothingRecheck: "Periksa ulang pakaian",
   },
   en: {
     waitingPermission: "Waiting for permission",
@@ -108,6 +116,13 @@ const COPY = defineCopy({
     liveNote: "Live mode: your video is analysed on your device and never sent to the server.",
     startInterview: "Start the interview",
     back: "Back",
+    clothingChecking: "Checking your clothing…",
+    clothingFormal: "Your outfit looks formal",
+    clothingFormalText: "Your outfit already looks neat for an interview.",
+    clothingCasual: "Your outfit looks casual",
+    clothingCasualText: "For an interview, a collared shirt or a blazer gives a neater impression.",
+    clothingNote: "This is only a tip and never counts in the practice score.",
+    clothingRecheck: "Check my clothing again",
   },
 });
 
@@ -168,6 +183,8 @@ export function DeviceCheck({ sessionId }: { sessionId?: string }) {
   const calibration = useCalibration(videoRef);
   const running = calibration.phase === "running";
   const calibrated = calibration.phase === "done";
+  const clothing = useClothingCheck(videoRef, calibrated);
+  const outfit = clothing.result?.label === "formal" || clothing.result?.label === "casual" ? clothing.result.label : null;
 
   return (
     <div className="flex flex-col gap-12 px-4 pt-8 pb-16 md:px-12 md:pt-12 lg:flex-row lg:gap-16">
@@ -331,6 +348,28 @@ export function DeviceCheck({ sessionId }: { sessionId?: string }) {
             </button>
           )}
         </section>
+
+        {calibrated && clothing.phase === "checking" && (
+          <p role="status" className="text-body-sm text-ink-secondary">
+            {t.clothingChecking}
+          </p>
+        )}
+        {calibrated && clothing.phase === "done" && outfit && (
+          <div role="status" className="flex flex-col items-start gap-2 border-y border-border-default py-4">
+            <Badge tone={outfit === "formal" ? "success" : "neutral"}>
+              {outfit === "formal" ? t.clothingFormal : t.clothingCasual}
+            </Badge>
+            <p className="text-body-sm">{outfit === "formal" ? t.clothingFormalText : t.clothingCasualText}</p>
+            <p className="text-caption text-ink-secondary">{t.clothingNote}</p>
+            <button
+              type="button"
+              onClick={() => void clothing.check()}
+              className={buttonVariants({ variant: "link", size: "text" })}
+            >
+              {t.clothingRecheck}
+            </button>
+          </div>
+        )}
 
         <p className="text-body-sm text-ink-secondary">{t.liveNote}</p>
         <div className="flex flex-wrap items-center gap-4">

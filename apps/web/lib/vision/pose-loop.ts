@@ -1,11 +1,17 @@
 import thresholds from "@echocv/shared/thresholds.json";
 
+import { classifyClothing, clothingSettings, clothingSummary, isClothingDue, type ClothingResult } from "./clothing";
 import { drawLetterboxed } from "./letterbox";
 import { classIds, numClasses, visionManifest } from "./models";
 import { letterboxForModel, runYolo, type YoloModel } from "./onnx";
 import { decodeYolo, type Detection } from "./yolo";
 
-export type PostureModels = { pose: YoloModel; objects: YoloModel; behaviour: YoloModel };
+export type PostureModels = {
+  pose: YoloModel;
+  objects: YoloModel;
+  behaviour: YoloModel;
+  clothing?: YoloModel | null;
+};
 
 export type PostureDetections = {
   timeMs: number;
@@ -14,6 +20,7 @@ export type PostureDetections = {
   behaviours: Detection[];
   width: number;
   height: number;
+  clothing?: number | null;
 };
 
 export const POSE_INTERVAL_MS = 1000 / thresholds.posture.sampleFps;
@@ -82,6 +89,8 @@ export function startPostureTracking(
   let stopped = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const context = createContext(1, 1);
+  const clothingContext = createContext(1, 1);
+  let lastClothingMs: number | null = null;
 
   const tick = async () => {
     if (stopped) return;
@@ -89,6 +98,17 @@ export function startPostureTracking(
     if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA && video.videoWidth) {
       try {
         const detections = await detectPosture(video, models, context, started);
+        if (models.clothing && detections.people.length && isClothingDue(lastClothingMs, started, clothingSettings.sampleEveryMs)) {
+          detections.clothing = await classifyClothing(
+            models.clothing,
+            video,
+            detections.width,
+            detections.height,
+            detections.people,
+            clothingContext,
+          ).catch(() => null);
+          if (detections.clothing !== null) lastClothingMs = started;
+        }
         if (!stopped) onFrame(detections);
       } catch (error) {
         if (stopped) return;
@@ -103,4 +123,30 @@ export function startPostureTracking(
     stopped = true;
     clearTimeout(timer);
   };
+}
+
+export async function checkClothing(
+  video: HTMLVideoElement,
+  models: PostureModels,
+  samples: number = clothingSettings.calibrationSamples,
+  gapMs: number = POSE_INTERVAL_MS,
+): Promise<ClothingResult | null> {
+  if (!models.clothing || !video.videoWidth) return null;
+  const context = createContext(1, 1);
+  const clothingContext = createContext(1, 1);
+  const probs: number[] = [];
+  for (let i = 0; i < samples; i++) {
+    const detections = await detectPosture(video, models, context, performance.now());
+    const prob = await classifyClothing(
+      models.clothing,
+      video,
+      detections.width,
+      detections.height,
+      detections.people,
+      clothingContext,
+    ).catch(() => null);
+    if (prob !== null) probs.push(prob);
+    if (i < samples - 1) await new Promise((resolve) => setTimeout(resolve, gapMs));
+  }
+  return clothingSummary(probs, clothingSettings.minConfidence);
 }

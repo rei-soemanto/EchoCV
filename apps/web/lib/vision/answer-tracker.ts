@@ -1,5 +1,6 @@
 import session from "@echocv/shared/session.json";
 
+import type { ClothingResult } from "./clothing";
 import { faceRules, isEyeContact, isSmiling, type Baseline, type FaceRules } from "./eye-contact";
 import type { FaceFeatures } from "./face-features";
 
@@ -13,6 +14,7 @@ export type VisualMetrics = {
   eyeContactPct: number;
   smilePct: number;
   events: BehaviourEvent[];
+  clothing?: ClothingResult | null;
 };
 
 export type LiveHint = "face_not_visible" | "look_at_camera";
@@ -81,7 +83,12 @@ export class AnswerTracker {
     return null;
   }
 
-  metrics(answerIndex: number, durationMs?: number, events: BehaviourEvent[] = []): VisualMetrics {
+  metrics(
+    answerIndex: number,
+    durationMs?: number,
+    events: BehaviourEvent[] = [],
+    clothing: ClothingResult | null = null,
+  ): VisualMetrics {
     const tracked = this.startMs === null ? 0 : this.lastMs - this.startMs;
     return {
       answerIndex,
@@ -89,6 +96,7 @@ export class AnswerTracker {
       eyeContactPct: percent(this.contactFrames, this.frames),
       smilePct: percent(this.smileFrames, this.frames),
       events,
+      ...(clothing ? { clothing } : {}),
     };
   }
 }

@@ -88,7 +88,7 @@ const COPY = {
     scores: "Skor",
     transcript: "Transkrip",
     notes: "Catatan",
-    note: "Rekaman suara dan video adalah berkas di penyimpanan pribadi dan tidak disertakan. Video unggahan selalu dihapus setelah dianalisis. Skor adalah umpan balik latihan, bukan prediksi hasil wawancara kerja.",
+    note: "Rekaman suara dan video adalah berkas di penyimpanan pribadi dan tidak disertakan. Rekaman dihapus otomatis 7 hari setelah dianalisis, kecuali audio yang Anda izinkan untuk disimpan. Skor adalah umpan balik latihan, bukan prediksi hasil wawancara kerja.",
     levels: { internship: "Magang", fresh_graduate: "Lulusan baru", junior: "Junior", mid_level: "Menengah" } as Record<string, string>,
     modes: { live: "Live", upload: "Unggah" } as Record<string, string>,
     statuses: {
@@ -142,7 +142,7 @@ const COPY = {
     scores: "Scores",
     transcript: "Transcript",
     notes: "Notes",
-    note: "Voice and video recordings are files in private storage and are not included. Uploaded videos are always deleted after analysis. Scores are practice feedback, not a prediction of a job interview result.",
+    note: "Voice and video recordings are files in private storage and are not included. They are deleted automatically 7 days after analysis, except audio you agreed to keep. Scores are practice feedback, not a prediction of a job interview result.",
     levels: { internship: "Internship", fresh_graduate: "Fresh graduate", junior: "Junior", mid_level: "Mid level" } as Record<string, string>,
     modes: { live: "Live", upload: "Upload" } as Record<string, string>,
     statuses: {

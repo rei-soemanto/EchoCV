@@ -6,6 +6,7 @@ import type { SpeechMetrics } from "@/lib/db/speech";
 import type { VisualMetrics } from "@/lib/db/uploads";
 import { fillerText, type FeedbackItem, type Report } from "@/lib/scoring/report";
 import { findBand, type Band } from "@/lib/scoring/score";
+import { clothingSettings, clothingSummary, type ClothingResult } from "@/lib/vision/clothing";
 import type { Locale } from "@/lib/i18n/locale";
 
 export type ReportView = Report & {
@@ -135,6 +136,17 @@ export function sessionStats(answers: ReportView["answers"]) {
     longPauses: speech.reduce((sum, s) => sum + s.pauses.filter((p) => p.long).length, 0),
     wordsPerMinute: speechMs > 0 ? Math.round((words * 60_000) / speechMs) : null,
   };
+}
+
+export function sessionClothing(
+  answers: ReportView["answers"],
+  minConfidence: number = clothingSettings.minConfidence,
+): ClothingResult | null {
+  const weighted = answers
+    .map((a) => a.visualMetrics?.clothing)
+    .filter((c): c is NonNullable<typeof c> => !!c && c.samples > 0)
+    .flatMap((c) => Array.from({ length: c.samples }, () => c.formalProb));
+  return clothingSummary(weighted, minConfidence);
 }
 
 export function feedbackFor(report: Report, answerIndex: number): FeedbackItem[] {

@@ -10,10 +10,13 @@ go in git (`ml/data/`, `ml/artifacts/`, `ml/.cache/` are ignored).
 | `yolo/` | Behaviour detector: COCO pose rules, dataset builder, preview sheets, train, evaluate, ONNX export | Local GPU; `export_litert.ipynb` in Colab |
 | `whisper/` | Filler fine-tune: filler bank, synthetic Indonesian fillers, manifests, LoRA training, evaluation, CTranslate2 conversion | Local GPU (decoder-only LoRA fits in 4 GB) |
 | `calibration/` | Eye-contact and smile thresholds with MediaPipe (its own uv project: mediapipe's OpenCV clashes with ultralytics') | Local CPU |
+| `clothing/` | Formal or casual clothing classifier: upper-body crops from the Roboflow Clothing Style set, training, ONNX export into `shared/vision-models.json` | Local GPU |
 | `common/` | Paths, resumable downloads, dataset provenance (`datasets.json` next to every model) | — |
 
-Training data is **commercially safe only**. Columbia Gaze and MPIIFaceGaze (non-commercial) are
-used only to choose and measure eye-contact constants. See `common/provenance.py`.
+Since 30 Nov 2026 training data may also use non-commercial and research-only licences, such as
+Columbia Gaze and MPIIFaceGaze. Follow each dataset's terms, keep datasets in git-ignored `data/`,
+and record every dataset a model used in its `datasets.json` (see `common/provenance.py`), so a
+commercial version can later be retrained on commercially safe data only.
 
 ## Run order
 
@@ -58,6 +61,18 @@ uv run python -m calib.export_thresholds        # -> shared/thresholds.json
 # 5. Report (from ml/)
 uv run python report.py                         # -> docs/model-report-v0.md
 ```
+
+## Clothing feedback
+
+```bash
+uv run python -m clothing.build_dataset   # Roboflow Clothing Style -> data/clothing/cls (Other dropped)
+uv run python -m clothing.train           # yolo26n-cls, about 5 min -> artifacts/clothing/v1
+uv run python -m clothing.export          # ONNX + parity -> apps/web/public/models, shared/vision-models.json
+uv run python -m hub.push_models          # upload before merging, so the web build can pull it
+```
+
+`uv run python -m data.download_roboflow` fetches `rf_clothing_style` (needs `ROBOFLOW_API_KEY` in `ml/.env`; workspace
+`fluxblazesu2022`, project `clothing-style-hoyb3`). The result is feedback only and never scored.
 
 ## v1: team recordings
 

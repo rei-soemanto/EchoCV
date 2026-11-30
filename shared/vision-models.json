@@ -68,6 +68,25 @@
       "task": "face",
       "sha256": "64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff",
       "bytes": 3758596
+    },
+    "clothing": {
+      "file": "clothing-v1.onnx",
+      "task": "classify",
+      "inputSize": 224,
+      "output": [
+        1,
+        2
+      ],
+      "sha256": "5876e10374f7753261b98eaffa0e83d5ef9d41f56ff9ade091fcf59dea7b31b4",
+      "bytes": 6161035,
+      "classes": {
+        "0": "casual",
+        "1": "formal"
+      },
+      "minConfidence": 0.8,
+      "sampleEverySeconds": 5,
+      "calibrationSamples": 3,
+      "cropPad": 0.05
     }
   },
   "parity": {
@@ -91,6 +110,12 @@
       "pt_detections": 7,
       "matched_iou_0.9": 7,
       "max_conf_diff": 0.0007,
+      "pass": true
+    },
+    "clothing": {
+      "images": 126,
+      "runtime_max_prob_diff": 0.0,
+      "preprocess_top1_agree": 124,
       "pass": true
     }
   }

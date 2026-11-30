@@ -19,6 +19,7 @@ import {
   hasPendingContent,
   loadReport,
   reportEmailHref,
+  sessionClothing,
   sessionStats,
   strongest,
   timecode,
@@ -87,6 +88,11 @@ const COPY = defineCopy({
     pace: "Tempo bicara dan penanda waktu",
     perAspect: "Skor per aspek",
     smile: "Senyum hanya umpan balik dan tidak dihitung dalam skor latihan.",
+    clothingFormal: "Pakaian terlihat formal",
+    clothingFormalText: "Pakaian Anda terlihat rapi untuk wawancara.",
+    clothingCasual: "Pakaian terlihat kasual",
+    clothingCasualText: "Untuk wawancara berikutnya, kemeja berkerah atau blazer memberi kesan lebih rapi.",
+    clothingNote: "Pakaian hanya umpan balik dan tidak dihitung dalam skor latihan.",
   },
   en: {
     question: (n: number) => `Question ${n}`,
@@ -132,6 +138,11 @@ const COPY = defineCopy({
     pace: "Speaking pace and time markers",
     perAspect: "Score per aspect",
     smile: "Smile is feedback only and never counts in the practice score.",
+    clothingFormal: "Your outfit looks formal",
+    clothingFormalText: "Your outfit looked neat for an interview.",
+    clothingCasual: "Your outfit looks casual",
+    clothingCasualText: "For your next interview, a collared shirt or a blazer gives a neater impression.",
+    clothingNote: "Clothing is feedback only and never counts in the practice score.",
   },
 });
 
@@ -362,6 +373,7 @@ export function SessionReport({
   const high = Math.round(wpmBand.high);
   const focus = focusAreas(report, 3, locale);
   const best = strongest(report);
+  const outfit = sessionClothing(report.answers)?.label;
 
   return (
     <div className="flex flex-col gap-10">
@@ -395,6 +407,15 @@ export function SessionReport({
           <div className="flex flex-col items-start gap-2">
             <Badge tone="warning">{t.uploadMode}</Badge>
             <p className="text-body-sm text-ink-secondary">{t.uploadModeText}</p>
+          </div>
+        )}
+        {(outfit === "formal" || outfit === "casual") && (
+          <div className="flex flex-col items-start gap-2">
+            <Badge tone={outfit === "formal" ? "success" : "neutral"}>
+              {outfit === "formal" ? t.clothingFormal : t.clothingCasual}
+            </Badge>
+            <p className="text-body-sm">{outfit === "formal" ? t.clothingFormalText : t.clothingCasualText}</p>
+            <p className="text-caption text-ink-secondary">{t.clothingNote}</p>
           </div>
         )}
         <p className="text-body-sm text-ink-secondary">{t.disclaimer}</p>

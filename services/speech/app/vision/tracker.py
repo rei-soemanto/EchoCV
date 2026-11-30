@@ -1,5 +1,6 @@
 from dataclasses import dataclass, field
 
+from app.vision.clothing import clothing_summary
 from app.vision.face import Baseline, FaceFeatures, build_baseline, gaze_error
 from app.vision.posture import (
     Detection,
@@ -26,6 +27,7 @@ class Frame:
     behaviours: list[Detection] = field(default_factory=list)
     width: int = 0
     height: int = 0
+    clothing: float | None = None
 
 
 @dataclass(frozen=True)
@@ -153,8 +155,13 @@ def upload_baseline(frames: list[Frame], cfg: VisionSettings) -> Baseline | None
 
 
 def visual_metrics(frames: list[Frame], answer_index: int, duration_ms: int, cfg: VisionSettings):
-    from app.schemas import BehaviourEvent, VisualMetrics
+    from app.schemas import BehaviourEvent, Clothing, VisualMetrics
 
+    clothing = None
+    if cfg.clothing is not None:
+        probs = [f.clothing for f in frames if f.clothing is not None]
+        summary = clothing_summary(probs, cfg.clothing.min_confidence)
+        clothing = Clothing(**summary) if summary else None
     base = upload_baseline(frames, cfg)
     contact = smiling = 0
     events: list[Event] = []
@@ -177,4 +184,5 @@ def visual_metrics(frames: list[Frame], answer_index: int, duration_ms: int, cfg
             for e in events
             if min(e.end_ms, duration_ms) > e.start_ms
         ],
+        clothing=clothing,
     )

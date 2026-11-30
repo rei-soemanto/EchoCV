@@ -11,12 +11,13 @@ type Factories = {
 
 async function createPostureModels(): Promise<PostureModels> {
   const backends = backendOrder(hasWebGpu());
-  const [pose, objects, behaviour] = await Promise.all([
+  const [pose, objects, behaviour, clothing] = await Promise.all([
     createYoloModel("pose", backends),
     createYoloModel("objects", backends),
     createYoloModel("behaviour", backends),
+    createYoloModel("clothing", backends).catch(() => null),
   ]);
-  return { pose, objects, behaviour };
+  return { pose, objects, behaviour, clothing };
 }
 
 function once<T>(create: () => Promise<T>): () => Promise<T> {

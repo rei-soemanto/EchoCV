@@ -1,0 +1,39 @@
+{
+  "val": {
+    "top1": 0.9345238208770752,
+    "confusion": {
+      "formal": {
+        "formal": 32,
+        "casual": 7
+      },
+      "casual": {
+        "formal": 4,
+        "casual": 125
+      }
+    },
+    "formal_recall": 0.821,
+    "formal_precision": 0.889,
+    "casual_recall": 0.969
+  },
+  "test": {
+    "top1": 0.9365079402923584,
+    "confusion": {
+      "formal": {
+        "formal": 14,
+        "casual": 4
+      },
+      "casual": {
+        "formal": 4,
+        "casual": 104
+      }
+    },
+    "formal_recall": 0.778,
+    "formal_precision": 0.778,
+    "casual_recall": 0.963
+  },
+  "onnx_parity_test": {
+    "agree": 126,
+    "images": 126,
+    "max_prob_diff": 0.0021
+  }
+}

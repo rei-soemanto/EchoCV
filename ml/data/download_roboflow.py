@@ -16,6 +16,7 @@ PROJECTS = {
     "rf_sitting_posture_hanin": ("hanin-jumsp", "sitting_posture-e3p1v"),
     "rf_face_gesture": ("clyfars-workspace", "face-gesture_detection_large"),
     "rf_face_hand": ("outdoor-strawberry", "face-hand"),
+    "rf_clothing_style": ("fluxblazesu2022", "clothing-style-hoyb3"),
 }
 
 

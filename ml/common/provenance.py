@@ -76,6 +76,15 @@ CATALOGUE = {
         True,
         "train",
     ),
+    "rf_clothing_style": Dataset(
+        "Roboflow Clothing Style",
+        "https://universe.roboflow.com/fluxblazesu2022/clothing-style-hoyb3",
+        "CC BY 4.0",
+        True,
+        "train",
+        "Image rights follow the original sources. The 'Other' class (traditional and religious "
+        "dress) is dropped, so no cultural or religious clothing is labelled.",
+    ),
     "inhouse": Dataset(
         "EchoCV team recordings (laptop webcam, Part A clips and Part B answers)",
         "docs/data-collection-protocol.md",

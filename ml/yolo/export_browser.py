@@ -22,6 +22,7 @@ FIXTURES = DATA / "browser_parity"
 FACE_TASK = DATA / "mediapipe" / "face_landmarker.task"
 MANIFEST = SHARED / "vision-models.json"
 ORT_FILES = ("ort-wasm-simd-threaded.jsep.mjs", "ort-wasm-simd-threaded.jsep.wasm")
+KEPT_MODELS = ("clothing",)
 MODELS = {
     "pose": ("yolo26n-pose.onnx", BASE_MODELS / "yolo26n-pose.pt", "pose"),
     "objects": ("yolo26n-objects.onnx", BASE_MODELS / "yolo26n.pt", "detect"),
@@ -226,9 +227,16 @@ def main() -> None:
         "ortFiles": list(ORT_FILES),
         "models": entries,
     }
+    previous = json.loads(MANIFEST.read_text(encoding="utf-8")) if MANIFEST.exists() else {}
+    for key in KEPT_MODELS:
+        if key in previous.get("models", {}):
+            manifest["models"][key] = previous["models"][key]
     if checks:
         manifest["parity"] = checks
         (OUT / "parity.json").write_text(json.dumps(checks, indent=2), encoding="utf-8")
+    for key in KEPT_MODELS:
+        if key in previous.get("parity", {}):
+            manifest.setdefault("parity", {})[key] = previous["parity"][key]
     MANIFEST.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     print(f"models -> {PUBLIC}, manifest -> {MANIFEST}")
     if checks and not all(c["pass"] for c in checks.values()):

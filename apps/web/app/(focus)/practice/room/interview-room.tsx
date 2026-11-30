@@ -274,7 +274,12 @@ export function InterviewRoom({
     const durationMs = performance.now() - current.startedAt;
     const position = questions[index].position;
     const metrics = current.answer
-      ? current.answer.metrics(position, Math.round(durationMs), current.behaviour?.events() ?? [])
+      ? current.answer.metrics(
+          position,
+          Math.round(durationMs),
+          current.behaviour?.events() ?? [],
+          current.behaviour?.clothing() ?? null,
+        )
       : null;
     return { audio, metrics };
   }, [index, questions]);

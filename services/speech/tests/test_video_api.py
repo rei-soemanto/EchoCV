@@ -31,6 +31,13 @@ class FakeVision:
     def detect(self, rgb):
         return [], [], []
 
+    @property
+    def clothing_every_ms(self):
+        return None
+
+    def clothing(self, rgb, people):
+        return None
+
 
 @pytest.fixture
 def vision():
@@ -58,6 +65,7 @@ def test_a_video_returns_speech_and_visual_metrics_against_the_answer_start(visi
         "eyeContactPct": 100.0,
         "smilePct": 0.0,
         "events": [],
+        "clothing": None,
     }
 
 

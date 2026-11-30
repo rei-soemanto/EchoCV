@@ -24,6 +24,22 @@
           "endMs": { "type": "integer", "minimum": 0 }
         }
       }
+    },
+    "clothing": {
+      "description": "Formal or casual outfit from the clothing model, averaged over the sampled frames. Feedback only, never part of any score (BR-09). Omitted or null when the model did not run.",
+      "anyOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "required": ["label", "formalProb", "samples"],
+          "additionalProperties": false,
+          "properties": {
+            "label": { "enum": ["formal", "casual", "unsure"] },
+            "formalProb": { "type": "number", "minimum": 0, "maximum": 1 },
+            "samples": { "type": "integer", "minimum": 0 }
+          }
+        }
+      ]
     }
   }
 }

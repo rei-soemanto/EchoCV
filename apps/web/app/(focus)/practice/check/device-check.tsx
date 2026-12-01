@@ -69,6 +69,19 @@ const COPY = defineCopy({
     clothingCasualText: "Untuk wawancara, kemeja berkerah atau blazer memberi kesan lebih rapi.",
     clothingNote: "Ini hanya saran dan tidak dihitung dalam skor latihan.",
     clothingRecheck: "Periksa ulang pakaian",
+    soundCheck: "Tes suara",
+    soundPassed: "Lulus",
+    soundPending: "Belum lulus",
+    soundPassedText: "Suara Anda terdengar jelas.",
+    soundListening: "Ucapkan satu kalimat dengan suara biasa sampai tes ini lulus.",
+    soundRequired: "Selesaikan tes suara dulu agar jawaban Anda terekam jelas.",
+    noisyTitle: "Ruangan cukup bising",
+    noisyText: "Pindah ke tempat yang lebih tenang atau tutup pintu dan jendela, agar setiap kata terdengar jelas.",
+    busyTitle: "Latar belakang terlihat ramai",
+    busyText: "Dinding polos di belakang Anda paling baik untuk wawancara. Ini hanya saran dan tidak dihitung dalam skor.",
+    glareTitle: "Kacamata memantulkan cahaya",
+    glareText:
+      "Miringkan layar atau kepala sedikit, atau geser lampu ke samping, lalu ulangi kalibrasi agar arah pandang terbaca dengan baik.",
   },
   en: {
     waitingPermission: "Waiting for permission",
@@ -123,6 +136,19 @@ const COPY = defineCopy({
     clothingCasualText: "For an interview, a collared shirt or a blazer gives a neater impression.",
     clothingNote: "This is only a tip and never counts in the practice score.",
     clothingRecheck: "Check my clothing again",
+    soundCheck: "Sound check",
+    soundPassed: "Passed",
+    soundPending: "Not passed yet",
+    soundPassedText: "Your voice comes through clearly.",
+    soundListening: "Say one sentence at your normal volume until this check passes.",
+    soundRequired: "Finish the sound check first so your answers are recorded clearly.",
+    noisyTitle: "The room is a little noisy",
+    noisyText: "Move somewhere quieter or close the doors and windows, so every word is heard clearly.",
+    busyTitle: "The background looks busy",
+    busyText: "A plain wall behind you works best for an interview. This is only a tip and never counts in your score.",
+    glareTitle: "Your glasses reflect the light",
+    glareText:
+      "Tilt the screen or your head a little, or move the light to one side, then calibrate again so your gaze is read well.",
   },
 });
 
@@ -171,7 +197,7 @@ function Notice({
 export function DeviceCheck({ sessionId }: { sessionId?: string }) {
   const locale = useLocale();
   const t = COPY[locale];
-  const { videoRef, status, hasCamera, hasMic, level, lighting, online, retry, checkLighting } =
+  const { videoRef, status, hasCamera, hasMic, level, sound, lighting, online, retry, checkLighting } =
     useMediaCapture();
   const waiting = status === "requesting";
   const failed = !waiting && status !== "ready";
@@ -184,6 +210,8 @@ export function DeviceCheck({ sessionId }: { sessionId?: string }) {
   const running = calibration.phase === "running";
   const calibrated = calibration.phase === "done";
   const clothing = useClothingCheck(videoRef, calibrated);
+  const environment = calibrated ? calibration.environment : null;
+  const canStart = hasCamera && hasMic && calibrated && sound.passed;
   const outfit = clothing.result?.label === "formal" || clothing.result?.label === "casual" ? clothing.result.label : null;
 
   return (
@@ -248,6 +276,12 @@ export function DeviceCheck({ sessionId }: { sessionId?: string }) {
           <Check icon="camera" label={t.camera} tone={camTone} status={camText} />
           <Check icon="mic" label={t.mic} tone={micTone} status={micText} />
           <Check
+            icon="mic"
+            label={t.soundCheck}
+            tone={sound.passed ? "success" : "neutral"}
+            status={sound.passed ? t.soundPassed : t.soundPending}
+          />
+          <Check
             icon="eye"
             label={t.lighting}
             tone={lighting === "ok" ? "success" : lighting === "dark" ? "warning" : "neutral"}
@@ -277,7 +311,18 @@ export function DeviceCheck({ sessionId }: { sessionId?: string }) {
               <span key={i} className={`h-5 w-2 ${i < lit ? "bg-success-fill" : "bg-border-strong"}`} />
             ))}
           </div>
+          {hasMic && (
+            <p role="status" className="text-body-sm text-ink-secondary">
+              {sound.passed ? t.soundPassedText : t.soundListening}
+            </p>
+          )}
         </div>
+
+        {sound.loud && (
+          <Notice role="status" title={t.noisyTitle}>
+            {t.noisyText}
+          </Notice>
+        )}
 
         {lighting === "dark" && (
           <Notice role="status" title={t.darkTitle}>
@@ -318,6 +363,16 @@ export function DeviceCheck({ sessionId }: { sessionId?: string }) {
                 {running ? t.keepLooking(calibration.secondsLeft) : t.preparingFace}
               </p>
             </div>
+          )}
+          {environment?.glare && (
+            <Notice role="status" title={t.glareTitle}>
+              {t.glareText}
+            </Notice>
+          )}
+          {environment?.busyBackground && (
+            <Notice role="status" title={t.busyTitle}>
+              {t.busyText}
+            </Notice>
           )}
           {calibration.phase === "failed" && (
             <Notice role="alert" title={t.faceMissingTitle}>
@@ -372,8 +427,13 @@ export function DeviceCheck({ sessionId }: { sessionId?: string }) {
         )}
 
         <p className="text-body-sm text-ink-secondary">{t.liveNote}</p>
+        {hasMic && calibrated && !sound.passed && (
+          <p role="status" className="text-body-sm text-ink-secondary">
+            {t.soundRequired}
+          </p>
+        )}
         <div className="flex flex-wrap items-center gap-4">
-          {hasCamera && hasMic && calibrated ? (
+          {canStart ? (
             <Link
               href={sessionId ? `/practice/room?session=${sessionId}` : "/practice"}
               className={buttonVariants()}

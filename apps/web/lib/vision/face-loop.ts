@@ -4,7 +4,7 @@ import type { FaceLandmarkerResult } from "@mediapipe/tasks-vision";
 import { faceFeatures, type FaceFeatures, type FaceFrame } from "./face-features";
 import type { FaceModel } from "./face";
 
-export type FaceFrameHandler = (features: FaceFeatures | null, timeMs: number) => void;
+export type FaceFrameHandler = (features: FaceFeatures | null, timeMs: number, frame: FaceFrame) => void;
 
 export const FACE_INTERVAL_MS = 1000 / session.faceFps;
 
@@ -38,7 +38,8 @@ export function startFaceTracking(
     if (now - lastRun >= intervalMs && video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA && video.videoWidth) {
       lastRun = now;
       const result = model.landmarker.detectForVideo(video, now);
-      onFrame(faceFeatures(toFaceFrame(result, video.videoWidth, video.videoHeight)), now);
+      const frame = toFaceFrame(result, video.videoWidth, video.videoHeight);
+      onFrame(faceFeatures(frame), now, frame);
     }
     schedule();
   };

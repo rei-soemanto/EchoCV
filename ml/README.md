@@ -62,6 +62,19 @@ uv run python -m calib.export_thresholds        # -> shared/thresholds.json
 uv run python report.py                         # -> docs/model-report-v0.md
 ```
 
+## Calibration environment checks
+
+Busy background and glasses glare cut-offs for the device check, measured on the in-house frames
+(fill the `glasses` column in `data/inhouse/sessions.csv` first), plus eye-contact accuracy with
+and without glasses:
+
+```bash
+cd calibration
+uv run python -m calib.environment             # -> results/environment.json
+uv run python -m calib.glasses_eye_contact     # -> results/glasses_eye_contact.json
+uv run python -m calib.export_thresholds       # -> shared/thresholds.json (environment section)
+```
+
 ## Clothing feedback
 
 ```bash

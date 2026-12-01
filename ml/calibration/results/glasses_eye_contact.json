@@ -1,0 +1,123 @@
+{
+  "method": "leave one person out: each person is scored with the eye-contact constants fitted on the other people (results/inhouse.json folds); positives are the upright and smile clips, negatives the looking_away clip",
+  "sessions": {
+    "p01_s1": {
+      "glasses": false,
+      "f1": 0.92,
+      "precision": 0.852,
+      "recall": 1.0,
+      "n": 455,
+      "positives": 305,
+      "contact_rate_looking_at_camera": 1.0,
+      "contact_rate_looking_away": 0.353
+    },
+    "p01_s2": {
+      "glasses": false,
+      "f1": 0.895,
+      "precision": 0.81,
+      "recall": 1.0,
+      "n": 479,
+      "positives": 319,
+      "contact_rate_looking_at_camera": 1.0,
+      "contact_rate_looking_away": 0.469
+    },
+    "p02_s1": {
+      "glasses": true,
+      "f1": 0.796,
+      "precision": 0.693,
+      "recall": 0.934,
+      "n": 434,
+      "positives": 290,
+      "contact_rate_looking_at_camera": 0.934,
+      "contact_rate_looking_away": 0.833
+    },
+    "p03_s1": {
+      "glasses": false,
+      "f1": 0.863,
+      "precision": 0.82,
+      "recall": 0.911,
+      "n": 520,
+      "positives": 350,
+      "contact_rate_looking_at_camera": 0.911,
+      "contact_rate_looking_away": 0.412
+    },
+    "p04_s1": {
+      "glasses": true,
+      "f1": 0.975,
+      "precision": 0.984,
+      "recall": 0.966,
+      "n": 489,
+      "positives": 322,
+      "contact_rate_looking_at_camera": 0.966,
+      "contact_rate_looking_away": 0.03
+    },
+    "p05_s1": {
+      "glasses": false,
+      "f1": 0.923,
+      "precision": 0.895,
+      "recall": 0.953,
+      "n": 497,
+      "positives": 339,
+      "contact_rate_looking_at_camera": 0.953,
+      "contact_rate_looking_away": 0.241
+    },
+    "p06_s1": {
+      "glasses": false,
+      "f1": 0.8,
+      "precision": 0.96,
+      "recall": 0.686,
+      "n": 219,
+      "positives": 140,
+      "contact_rate_looking_at_camera": 0.686,
+      "contact_rate_looking_away": 0.051
+    },
+    "p07_s1": {
+      "glasses": true,
+      "f1": 0.974,
+      "precision": 0.967,
+      "recall": 0.981,
+      "n": 325,
+      "positives": 266,
+      "contact_rate_looking_at_camera": 0.981,
+      "contact_rate_looking_away": 0.153
+    }
+  },
+  "groups": {
+    "glasses": {
+      "sessions": [
+        "p02_s1",
+        "p04_s1",
+        "p07_s1"
+      ],
+      "pooled": {
+        "f1": 0.909,
+        "precision": 0.863,
+        "recall": 0.96,
+        "n": 1248,
+        "positives": 878,
+        "contact_rate_looking_at_camera": 0.96,
+        "contact_rate_looking_away": 0.362
+      },
+      "mean_session_f1": 0.915
+    },
+    "no_glasses": {
+      "sessions": [
+        "p01_s1",
+        "p01_s2",
+        "p03_s1",
+        "p05_s1",
+        "p06_s1"
+      ],
+      "pooled": {
+        "f1": 0.892,
+        "precision": 0.85,
+        "recall": 0.937,
+        "n": 2170,
+        "positives": 1453,
+        "contact_rate_looking_at_camera": 0.937,
+        "contact_rate_looking_away": 0.335
+      },
+      "mean_session_f1": 0.88
+    }
+  }
+}

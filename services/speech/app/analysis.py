@@ -1,4 +1,5 @@
 import re
+import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
@@ -19,6 +20,7 @@ class RawWord:
     text: str
     start_ms: int
     end_ms: int
+    probability: float = 1.0
 
 
 class Engine(Protocol):
@@ -37,6 +39,15 @@ class Engine(Protocol):
 
 def clean(text: str) -> str:
     return _EDGE.sub("", text.strip()).lower()
+
+
+def fold(text: str) -> str:
+    decomposed = unicodedata.normalize("NFKD", clean(text))
+    return "".join(ch for ch in decomposed if not unicodedata.combining(ch))
+
+
+def is_regional(text: str, words: frozenset[str]) -> bool:
+    return fold(text) in words
 
 
 def vocal_token(text: str, forms: dict[str, str]) -> str | None:
@@ -119,6 +130,8 @@ def analyze(
             start_ms=w.start_ms,
             end_ms=w.end_ms,
             language=tag_language(w.text, language, engine, cfg.language_switch_margin),
+            confidence=round(min(1.0, max(0.0, w.probability)), 3),
+            regional=is_regional(w.text, cfg.regional_words),
         )
         for i, w in enumerate(raw)
         if i not in vocal

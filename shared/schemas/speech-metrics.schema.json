@@ -35,7 +35,9 @@
           "text": { "type": "string" },
           "startMs": { "type": "integer", "minimum": 0 },
           "endMs": { "type": "integer", "minimum": 0 },
-          "language": { "enum": ["id", "en"] }
+          "language": { "enum": ["id", "en"] },
+          "confidence": { "type": "number", "minimum": 0, "maximum": 1, "description": "Whisper's probability for the word; shared/rubric.json articulation.minConfidence marks it unclear." },
+          "regional": { "type": "boolean", "description": "The word is in shared/regional-words.json (a regional language such as Javanese), shown as not supported (KAN-82)." }
         }
       }
     },

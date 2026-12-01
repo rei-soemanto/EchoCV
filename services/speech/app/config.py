@@ -34,6 +34,7 @@ class SpeechSettings:
     pitch_fmax_hz: float
     vocal_forms: dict[str, str]
     lexical_fillers: dict[str, frozenset[str]]
+    regional_words: frozenset[str] = frozenset()
 
 
 @dataclass(frozen=True)
@@ -78,6 +79,7 @@ def settings() -> SpeechSettings:
         pitch_fmax_hz=speech["pitchFmaxHz"],
         vocal_forms=vocal_forms(labels["fillerTokens"], speech["vocalFillerForms"]),
         lexical_fillers={lang: frozenset(lexical.get(lang, [])) for lang in ("id", "en")},
+        regional_words=frozenset(_read("regional-words.json")["words"]),
     )
 
 

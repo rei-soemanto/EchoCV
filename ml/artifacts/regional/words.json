@@ -1,0 +1,507 @@
+{
+  "chosen_margin": 2.0,
+  "grid": {
+    "3.0": {
+      "words": 2234,
+      "javanese_held_out": {
+        "sentences": 22800,
+        "words": 159138,
+        "flagged_per_1000_words": 379.249,
+        "sentences_with_a_flag": 0.9403,
+        "top": [
+          [
+            "ing",
+            2901
+          ],
+          [
+            "karo",
+            2069
+          ],
+          [
+            "iku",
+            1833
+          ],
+          [
+            "dhateng",
+            1772
+          ],
+          [
+            "lunga",
+            1760
+          ],
+          [
+            "menyang",
+            1605
+          ],
+          [
+            "dolan",
+            1405
+          ],
+          [
+            "iki",
+            1353
+          ],
+          [
+            "tansah",
+            1094
+          ],
+          [
+            "eling",
+            1072
+          ]
+        ]
+      },
+      "fleurs_indonesian": {
+        "sentences": 1037,
+        "words": 19665,
+        "flagged_per_1000_words": 0.051,
+        "sentences_with_a_flag": 0.001,
+        "top": [
+          [
+            "subtropis",
+            1
+          ]
+        ]
+      },
+      "inhouse_indonesian": {
+        "sentences": 261,
+        "words": 6700,
+        "flagged_per_1000_words": 0.149,
+        "sentences_with_a_flag": 0.0038,
+        "top": [
+          [
+            "menapa",
+            1
+          ]
+        ]
+      },
+      "inhouse_english": {
+        "sentences": 66,
+        "words": 2678,
+        "flagged_per_1000_words": 0.0,
+        "sentences_with_a_flag": 0.0,
+        "top": []
+      }
+    },
+    "2.5": {
+      "words": 2343,
+      "javanese_held_out": {
+        "sentences": 22800,
+        "words": 159138,
+        "flagged_per_1000_words": 414.062,
+        "sentences_with_a_flag": 0.9481,
+        "top": [
+          [
+            "ing",
+            2901
+          ],
+          [
+            "karo",
+            2069
+          ],
+          [
+            "iku",
+            1833
+          ],
+          [
+            "lan",
+            1780
+          ],
+          [
+            "dhateng",
+            1772
+          ],
+          [
+            "lunga",
+            1760
+          ],
+          [
+            "menyang",
+            1605
+          ],
+          [
+            "dolan",
+            1405
+          ],
+          [
+            "iki",
+            1353
+          ],
+          [
+            "tansah",
+            1094
+          ]
+        ]
+      },
+      "fleurs_indonesian": {
+        "sentences": 1037,
+        "words": 19665,
+        "flagged_per_1000_words": 0.051,
+        "sentences_with_a_flag": 0.001,
+        "top": [
+          [
+            "subtropis",
+            1
+          ]
+        ]
+      },
+      "inhouse_indonesian": {
+        "sentences": 261,
+        "words": 6700,
+        "flagged_per_1000_words": 0.149,
+        "sentences_with_a_flag": 0.0038,
+        "top": [
+          [
+            "menapa",
+            1
+          ]
+        ]
+      },
+      "inhouse_english": {
+        "sentences": 66,
+        "words": 2678,
+        "flagged_per_1000_words": 0.0,
+        "sentences_with_a_flag": 0.0,
+        "top": []
+      }
+    },
+    "2.0": {
+      "words": 2426,
+      "javanese_held_out": {
+        "sentences": 22800,
+        "words": 159138,
+        "flagged_per_1000_words": 450.615,
+        "sentences_with_a_flag": 0.9534,
+        "top": [
+          [
+            "ing",
+            2901
+          ],
+          [
+            "karo",
+            2069
+          ],
+          [
+            "iku",
+            1833
+          ],
+          [
+            "lan",
+            1780
+          ],
+          [
+            "dhateng",
+            1772
+          ],
+          [
+            "lunga",
+            1760
+          ],
+          [
+            "menyang",
+            1605
+          ],
+          [
+            "dolan",
+            1405
+          ],
+          [
+            "iki",
+            1353
+          ],
+          [
+            "kang",
+            1162
+          ]
+        ]
+      },
+      "fleurs_indonesian": {
+        "sentences": 1037,
+        "words": 19665,
+        "flagged_per_1000_words": 0.153,
+        "sentences_with_a_flag": 0.0029,
+        "top": [
+          [
+            "wong",
+            2
+          ],
+          [
+            "subtropis",
+            1
+          ]
+        ]
+      },
+      "inhouse_indonesian": {
+        "sentences": 261,
+        "words": 6700,
+        "flagged_per_1000_words": 0.149,
+        "sentences_with_a_flag": 0.0038,
+        "top": [
+          [
+            "menapa",
+            1
+          ]
+        ]
+      },
+      "inhouse_english": {
+        "sentences": 66,
+        "words": 2678,
+        "flagged_per_1000_words": 0.0,
+        "sentences_with_a_flag": 0.0,
+        "top": []
+      }
+    },
+    "1.5": {
+      "words": 2600,
+      "javanese_held_out": {
+        "sentences": 22800,
+        "words": 159138,
+        "flagged_per_1000_words": 476.448,
+        "sentences_with_a_flag": 0.955,
+        "top": [
+          [
+            "ing",
+            2901
+          ],
+          [
+            "karo",
+            2069
+          ],
+          [
+            "iku",
+            1833
+          ],
+          [
+            "lan",
+            1780
+          ],
+          [
+            "dhateng",
+            1772
+          ],
+          [
+            "lunga",
+            1760
+          ],
+          [
+            "menyang",
+            1605
+          ],
+          [
+            "dolan",
+            1405
+          ],
+          [
+            "iki",
+            1353
+          ],
+          [
+            "kang",
+            1162
+          ]
+        ]
+      },
+      "fleurs_indonesian": {
+        "sentences": 1037,
+        "words": 19665,
+        "flagged_per_1000_words": 0.509,
+        "sentences_with_a_flag": 0.0096,
+        "top": [
+          [
+            "mangsa",
+            3
+          ],
+          [
+            "zimbabwe",
+            3
+          ],
+          [
+            "wong",
+            2
+          ],
+          [
+            "subtropis",
+            1
+          ],
+          [
+            "lintang",
+            1
+          ]
+        ]
+      },
+      "inhouse_indonesian": {
+        "sentences": 261,
+        "words": 6700,
+        "flagged_per_1000_words": 0.597,
+        "sentences_with_a_flag": 0.0153,
+        "top": [
+          [
+            "maca",
+            1
+          ],
+          [
+            "menapa",
+            1
+          ],
+          [
+            "puji",
+            1
+          ],
+          [
+            "nek",
+            1
+          ]
+        ]
+      },
+      "inhouse_english": {
+        "sentences": 66,
+        "words": 2678,
+        "flagged_per_1000_words": 0.0,
+        "sentences_with_a_flag": 0.0,
+        "top": []
+      }
+    },
+    "1.0": {
+      "words": 2948,
+      "javanese_held_out": {
+        "sentences": 22800,
+        "words": 159138,
+        "flagged_per_1000_words": 509.401,
+        "sentences_with_a_flag": 0.9575,
+        "top": [
+          [
+            "ing",
+            2901
+          ],
+          [
+            "karo",
+            2069
+          ],
+          [
+            "iku",
+            1833
+          ],
+          [
+            "lan",
+            1780
+          ],
+          [
+            "dhateng",
+            1772
+          ],
+          [
+            "lunga",
+            1760
+          ],
+          [
+            "menyang",
+            1605
+          ],
+          [
+            "dolan",
+            1405
+          ],
+          [
+            "iki",
+            1353
+          ],
+          [
+            "kang",
+            1162
+          ]
+        ]
+      },
+      "fleurs_indonesian": {
+        "sentences": 1037,
+        "words": 19665,
+        "flagged_per_1000_words": 1.831,
+        "sentences_with_a_flag": 0.0328,
+        "top": [
+          [
+            "semenanjung",
+            5
+          ],
+          [
+            "musik",
+            4
+          ],
+          [
+            "prefektur",
+            3
+          ],
+          [
+            "mangsa",
+            3
+          ],
+          [
+            "zimbabwe",
+            3
+          ],
+          [
+            "fotosintesis",
+            3
+          ],
+          [
+            "puluh",
+            2
+          ],
+          [
+            "pamela",
+            2
+          ],
+          [
+            "wong",
+            2
+          ],
+          [
+            "rampung",
+            2
+          ]
+        ]
+      },
+      "inhouse_indonesian": {
+        "sentences": 261,
+        "words": 6700,
+        "flagged_per_1000_words": 1.493,
+        "sentences_with_a_flag": 0.0307,
+        "top": [
+          [
+            "ngajak",
+            3
+          ],
+          [
+            "puluh",
+            2
+          ],
+          [
+            "maca",
+            1
+          ],
+          [
+            "musik",
+            1
+          ],
+          [
+            "menapa",
+            1
+          ],
+          [
+            "puji",
+            1
+          ],
+          [
+            "nek",
+            1
+          ]
+        ]
+      },
+      "inhouse_english": {
+        "sentences": 66,
+        "words": 2678,
+        "flagged_per_1000_words": 0.0,
+        "sentences_with_a_flag": 0.0,
+        "top": []
+      }
+    }
+  }
+}

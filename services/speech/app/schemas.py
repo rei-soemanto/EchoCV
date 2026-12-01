@@ -15,6 +15,8 @@ class Word(_Wire):
     start_ms: int = Field(ge=0)
     end_ms: int = Field(ge=0)
     language: Language
+    confidence: float = Field(default=1.0, ge=0, le=1)
+    regional: bool = False
 
 
 class Filler(_Wire):

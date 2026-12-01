@@ -5,7 +5,7 @@ import type { Language } from "@/lib/db/sessions";
 import type { SpeechMetrics } from "@/lib/db/speech";
 import type { VisualMetrics } from "@/lib/db/uploads";
 import { fillerText, type FeedbackItem, type Report } from "@/lib/scoring/report";
-import { findBand, type Band } from "@/lib/scoring/score";
+import { findBand, isUnclear, showsUnclearWords, type Band } from "@/lib/scoring/score";
 import { clothingSettings, clothingSummary, type ClothingResult } from "@/lib/vision/clothing";
 import type { Locale } from "@/lib/i18n/locale";
 
@@ -104,25 +104,49 @@ export function fillerTarget(bands: Band[], language: Language): number | null {
   return band ? Number(band.ideal_high) : null;
 }
 
-export type TranscriptLine = { atMs: number; parts: { text: string; filler: boolean }[] };
+export type TranscriptPart = { text: string; filler: boolean; unclear: boolean; regional: boolean };
+
+export type TranscriptLine = { atMs: number; parts: TranscriptPart[] };
 
 export function transcriptLines(speech: SpeechMetrics): TranscriptLine[] {
   const lexical = new Set(speech.fillers.filter((f) => f.kind === "lexical").map((f) => f.startMs));
+  const markUnclear = showsUnclearWords(speech.words);
   const parts = [
-    ...speech.words.map((w) => ({ startMs: w.startMs, text: w.text, filler: lexical.has(w.startMs) })),
+    ...speech.words.map((w) => {
+      const filler = lexical.has(w.startMs);
+      const regional = !filler && w.regional === true;
+      const unclear = markUnclear && !filler && !regional && isUnclear(w);
+      return { startMs: w.startMs, text: w.text, filler, regional, unclear };
+    }),
     ...speech.fillers
       .filter((f) => f.kind === "vocal")
-      .map((f) => ({ startMs: f.startMs, text: fillerText(f.token), filler: true })),
+      .map((f) => ({ startMs: f.startMs, text: fillerText(f.token), filler: true, unclear: false, regional: false })),
   ].sort((a, b) => a.startMs - b.startMs);
 
   const lines: TranscriptLine[] = [];
   let line: TranscriptLine | null = null;
-  for (const { startMs, text, filler } of parts) {
+  for (const { startMs, text, filler, unclear, regional } of parts) {
     if (!line) lines.push((line = { atMs: startMs, parts: [] }));
-    line.parts.push({ text, filler });
+    line.parts.push({ text, filler, unclear, regional });
     if (/[.?!]$/.test(text)) line = null;
   }
   return lines;
+}
+
+function bareWord(text: string): string {
+  return text.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
+}
+
+export function flaggedWords(speech: SpeechMetrics): { unclear: string[]; regional: string[] } {
+  const lexical = new Set(speech.fillers.filter((f) => f.kind === "lexical").map((f) => f.startMs));
+  const words = speech.words.filter((w) => !lexical.has(w.startMs));
+  const unique = (list: string[]) => [...new Set(list.map(bareWord).filter(Boolean))];
+  return {
+    unclear: showsUnclearWords(speech.words)
+      ? unique(words.filter((w) => w.regional !== true && isUnclear(w)).map((w) => w.text))
+      : [],
+    regional: unique(words.filter((w) => w.regional === true).map((w) => w.text)),
+  };
 }
 
 export function sessionStats(answers: ReportView["answers"]) {

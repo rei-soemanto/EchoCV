@@ -62,6 +62,20 @@ uv run python -m calib.export_thresholds        # -> shared/thresholds.json
 uv run python report.py                         # -> docs/model-report-v0.md
 ```
 
+## Clarity: articulation and regional language
+
+The Javanese word list in `shared/regional-words.json` comes from OpenSLR 35 transcripts and the
+NusaX lexicon (both CC BY-SA 4.0), held out by speaker and checked for false alarms on FLEURS
+Indonesian and the team's corrected transcripts. The articulation cut-off and clarity bands in
+`shared/rubric.json` (`clarity`) come from speechocean762 expert word scores and the team's answers,
+sent through the speech service:
+
+```bash
+uv run python -m regional.build_words          # -> shared/regional-words.json, artifacts/regional/words.json
+cd ../services/speech && uv run uvicorn app.main:app &   # the calibration calls /analyze on :8000
+cd ../../ml && uv run python -m clarity.calibrate         # -> artifacts/clarity/clarity.json (cache in data/clarity/)
+```
+
 ## Clothing feedback
 
 ```bash

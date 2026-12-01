@@ -29,6 +29,7 @@ import {
 } from "@/lib/report/view";
 import { useLocale } from "@/lib/i18n/client";
 import { defineCopy, type Locale } from "@/lib/i18n/locale";
+import { METHOD_COPY } from "@/lib/method-copy";
 
 const LABELS: Record<Locale, Record<string, string>> = {
   id: {
@@ -418,7 +419,9 @@ export function SessionReport({
             <p className="text-caption text-ink-secondary">{t.clothingNote}</p>
           </div>
         )}
-        <p className="text-body-sm text-ink-secondary">{t.disclaimer}</p>
+        <p className="text-body-sm text-ink-secondary">
+          {t.disclaimer} {METHOD_COPY[locale].star}
+        </p>
       </div>
 
       {focus.length > 0 && (

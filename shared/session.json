@@ -1,5 +1,5 @@
 {
-  "version": "0.3.0",
+  "version": "0.4.0",
   "questionsPerSession": 3,
   "quickStartQuestions": 1,
   "prepSeconds": 15,
@@ -12,5 +12,15 @@
     "windowSeconds": 3,
     "minFaceFraction": 0.5,
     "minEyeContactFraction": 0.4
+  },
+  "soundCheck": {
+    "minLevel": 0.05,
+    "floorRatio": 3,
+    "passSeconds": 1.5
+  },
+  "roomNoise": {
+    "windowSeconds": 3,
+    "percentile": 0.2,
+    "loudLevel": 0.08
   }
 }

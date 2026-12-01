@@ -1,5 +1,6 @@
 import thresholds from "@echocv/shared/thresholds.json";
 
+import { type Canvas2D, createContext } from "./canvas";
 import { classifyClothing, clothingSettings, clothingSummary, isClothingDue, type ClothingResult } from "./clothing";
 import { drawLetterboxed } from "./letterbox";
 import { classIds, numClasses, visionManifest } from "./models";
@@ -24,21 +25,6 @@ export type PostureDetections = {
 };
 
 export const POSE_INTERVAL_MS = 1000 / thresholds.posture.sampleFps;
-
-type Canvas2D = OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D;
-
-function createContext(width: number, height: number): Canvas2D {
-  if (typeof OffscreenCanvas !== "undefined") {
-    const context = new OffscreenCanvas(width, height).getContext("2d", { willReadFrequently: true });
-    if (context) return context;
-  }
-  const canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
-  const context = canvas.getContext("2d", { willReadFrequently: true });
-  if (!context) throw new Error("A 2D canvas is not available");
-  return context;
-}
 
 export async function detectPosture(
   video: HTMLVideoElement,

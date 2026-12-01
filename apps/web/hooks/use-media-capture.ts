@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { SoundCheck, type SoundCheckState } from "@/lib/audio/sound-check";
 import {
   CAPTURE_CONSTRAINTS,
   type CaptureError,
@@ -20,6 +21,7 @@ export function useMediaCapture() {
   const [level, setLevel] = useState(0);
   const [lighting, setLighting] = useState<"ok" | "dark" | null>(null);
   const [online, setOnline] = useState(true);
+  const [sound, setSound] = useState<SoundCheckState>({ passed: false, progress: 0, loud: false });
 
   const start = useCallback(async () => {
     setStatus("requesting");
@@ -80,9 +82,15 @@ export function useMediaCapture() {
     analyser.fftSize = 1024;
     audio.createMediaStreamSource(stream).connect(analyser);
     const samples = new Uint8Array(analyser.fftSize);
+    const check = new SoundCheck();
     const timer = setInterval(() => {
       analyser.getByteTimeDomainData(samples);
-      setLevel(micLevel(samples));
+      const next = micLevel(samples);
+      setLevel(next);
+      const state = check.add(next, performance.now());
+      setSound((prev) =>
+        prev.passed === state.passed && prev.loud === state.loud && prev.progress === state.progress ? prev : state,
+      );
     }, 66);
     return () => {
       clearInterval(timer);
@@ -108,6 +116,7 @@ export function useMediaCapture() {
     hasCamera: !!stream?.getVideoTracks().length,
     hasMic: !!stream?.getAudioTracks().length,
     level,
+    sound,
     lighting,
     online,
     retry: start,

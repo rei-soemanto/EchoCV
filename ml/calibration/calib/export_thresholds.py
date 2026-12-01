@@ -8,6 +8,8 @@ INHOUSE = RESULTS / "inhouse.json"
 POSTURE = RESULTS / "inhouse_posture.json"
 DETECTOR_LOPO = CALIB_ROOT.parent / "artifacts" / "yolo" / "v1_lopo.json"
 PACE = RESULTS / "inhouse_pace.json"
+ENVIRONMENT = RESULTS / "environment.json"
+GLASSES = RESULTS / "glasses_eye_contact.json"
 DETECTOR_MIN_FRACTION = 0.5
 PREDICT_CONF = 0.25
 
@@ -149,6 +151,44 @@ def pace(result: dict) -> dict:
     return out
 
 
+def environment(result: dict, glasses: dict | None) -> dict:
+    glare = result["glare"]
+    background = result["background"]
+    out = {
+        "checkSamples": result["checkSamples"],
+        "glare": {
+            **glare["params"],
+            "rule": "resize the frame to width, take a lensWidth x lensHeight box (in eye widths) "
+            "around each eye from the face landmarks, and count the pixels with luma >= "
+            "brightLuma; warn when the median share over checkSamples frames is >= minFraction",
+            "evaluation": {"inhouse_warn_rate_by_session": glare["warn_rate"]},
+            "provenance": "EchoCV team recordings: the cut-off stays above every check of the "
+            "sessions without glasses; p07 (glasses with screen reflections) is the glare case.",
+        },
+        "background": {
+            **background["params"],
+            "rule": "resize the frame to width, mark pixels whose |dx|+|dy| luma gradient is >= "
+            "edgeThreshold, and exclude the person (personHalfWidth face widths either side of "
+            "the face, from personTop face heights above its centre to the bottom); warn when "
+            "the median edge share of the rest over checkSamples frames is >= busyFraction",
+            "evaluation": {"inhouse_warn_rate_by_session": background["warn_rate"]},
+            "provenance": "EchoCV team recordings: the cut-off sits between the plainer rooms "
+            "(walls, a headboard) and the rooms with hanging clothes, shelves or window grilles, "
+            "judged by eye on the frames. Feedback only, never scored.",
+        },
+    }
+    if glasses:
+        out["glassesEyeContact"] = {
+            name: {
+                "sessions": len(g["sessions"]),
+                "f1": g["pooled"]["f1"],
+                "contactRateLookingAway": g["pooled"]["contact_rate_looking_away"],
+            }
+            for name, g in glasses["groups"].items()
+        }
+    return out
+
+
 def main() -> None:
     smile = json.loads((RESULTS / "smile.json").read_text(encoding="utf-8"))
     eye = json.loads((RESULTS / "eye_contact.json").read_text(encoding="utf-8"))
@@ -167,6 +207,10 @@ def main() -> None:
     if pace_result:
         out["version"] = "0.5.0"
         out["pace"] = pace(pace_result)
+    environment_result = _read(ENVIRONMENT)
+    if environment_result:
+        out["version"] = "0.6.0"
+        out["environment"] = environment(environment_result, _read(GLASSES))
     (SHARED / "thresholds.json").write_text(json.dumps(out, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({k: v for k, v in out.items() if k != "posture"}, indent=2))
 

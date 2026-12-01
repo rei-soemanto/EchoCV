@@ -1,5 +1,5 @@
 {
-  "version": "0.5.0",
+  "version": "0.6.0",
   "eyeContact": {
     "kX": 83.55752340980222,
     "kY": 92.89301975723481,
@@ -479,6 +479,65 @@
         "low": 4.32,
         "median": 4.93,
         "high": 5.63
+      }
+    }
+  },
+  "environment": {
+    "checkSamples": 10,
+    "glare": {
+      "width": 640,
+      "brightLuma": 200,
+      "minFraction": 0.01,
+      "lensWidth": 1.6,
+      "lensHeight": 1.1,
+      "rule": "resize the frame to width, take a lensWidth x lensHeight box (in eye widths) around each eye from the face landmarks, and count the pixels with luma >= brightLuma; warn when the median share over checkSamples frames is >= minFraction",
+      "evaluation": {
+        "inhouse_warn_rate_by_session": {
+          "p01_s1": 0.0,
+          "p01_s2": 0.0,
+          "p02_s1": 0.0,
+          "p02_s2": 0.0,
+          "p03_s1": 0.0,
+          "p04_s1": 0.0,
+          "p05_s1": 0.0,
+          "p06_s1": 0.0,
+          "p07_s1": 0.733
+        }
+      },
+      "provenance": "EchoCV team recordings: the cut-off stays above every check of the sessions without glasses; p07 (glasses with screen reflections) is the glare case."
+    },
+    "background": {
+      "width": 160,
+      "edgeThreshold": 24,
+      "busyFraction": 0.072,
+      "personHalfWidth": 1.6,
+      "personTop": 0.9,
+      "rule": "resize the frame to width, mark pixels whose |dx|+|dy| luma gradient is >= edgeThreshold, and exclude the person (personHalfWidth face widths either side of the face, from personTop face heights above its centre to the bottom); warn when the median edge share of the rest over checkSamples frames is >= busyFraction",
+      "evaluation": {
+        "inhouse_warn_rate_by_session": {
+          "p01_s1": 0.0,
+          "p01_s2": 0.0,
+          "p02_s1": 1.0,
+          "p02_s2": 1.0,
+          "p03_s1": 0.067,
+          "p04_s1": 1.0,
+          "p05_s1": 0.0,
+          "p06_s1": 1.0,
+          "p07_s1": 1.0
+        }
+      },
+      "provenance": "EchoCV team recordings: the cut-off sits between the plainer rooms (walls, a headboard) and the rooms with hanging clothes, shelves or window grilles, judged by eye on the frames. Feedback only, never scored."
+    },
+    "glassesEyeContact": {
+      "glasses": {
+        "sessions": 3,
+        "f1": 0.909,
+        "contactRateLookingAway": 0.362
+      },
+      "no_glasses": {
+        "sessions": 5,
+        "f1": 0.892,
+        "contactRateLookingAway": 0.335
       }
     }
   }

@@ -74,6 +74,17 @@ sent through the speech service:
 uv run python -m regional.build_words          # -> shared/regional-words.json, artifacts/regional/words.json
 cd ../services/speech && uv run uvicorn app.main:app &   # the calibration calls /analyze on :8000
 cd ../../ml && uv run python -m clarity.calibrate         # -> artifacts/clarity/clarity.json (cache in data/clarity/)
+## Calibration environment checks
+
+Busy background and glasses glare cut-offs for the device check, measured on the in-house frames
+(fill the `glasses` column in `data/inhouse/sessions.csv` first), plus eye-contact accuracy with
+and without glasses:
+
+```bash
+cd calibration
+uv run python -m calib.environment             # -> results/environment.json
+uv run python -m calib.glasses_eye_contact     # -> results/glasses_eye_contact.json
+uv run python -m calib.export_thresholds       # -> shared/thresholds.json (environment section)
 ```
 
 ## Clothing feedback

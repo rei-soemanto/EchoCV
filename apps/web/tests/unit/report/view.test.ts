@@ -6,6 +6,8 @@ import { fillerText } from "@/lib/scoring/report";
 import type { Band } from "@/lib/scoring/score";
 import { estimate } from "@/components/ui/progress-bar";
 import {
+  repeatedWords,
+  reportSummary,
   decimal,
   fastestWindow,
   fillerTarget,
@@ -285,5 +287,53 @@ describe("sessionClothing", () => {
       answer({ label: "casual", formalProb: 0.05, samples: 2 }),
     ], 0.8);
     expect(result?.label).toBe("unsure");
+  });
+});
+
+describe("reportSummary", () => {
+  const labels = { content: "Isi jawaban", fillers: "Kata pengisi", pace: "Kecepatan bicara", pauses: "Jeda" };
+  const answer = (over: Partial<SpeechMetrics>) =>
+    ({ answerIndex: 0, question: "q", status: "analyzed", speechMetrics: speech(over), visualMetrics: null, scores: null }) as ReportView["answers"][number];
+
+  it("finds back-to-back repeats, ignoring case, punctuation and lexical fillers", () => {
+    const words = [word("Saya", 0), word("saya,", 400), word("ya", 800), word("ya", 1200), word("tim", 1600)];
+    const fillers = [{ token: "ya", startMs: 1200, endMs: 1500, kind: "lexical" as const }];
+    expect(repeatedWords({ words, fillers })).toEqual(["saya"]);
+  });
+
+  it("says how it went, then the weakest points, at most four, ending with the strength", () => {
+    const report = {
+      overallScore: 72,
+      dimensionScores: [
+        { id: "content", score: 50 },
+        { id: "fillers", score: 40 },
+        { id: "pace", score: 100 },
+      ],
+      answers: [
+        answer({
+          durationMs: 60_000,
+          words: [word("saya", 0), word("saya", 400)],
+          fillers: [1, 2, 3, 4].map((i) => ({ token: "[EEE]", startMs: i * 1000, endMs: i * 1000 + 200, kind: "vocal" as const })),
+          pauses: [{ startMs: 5000, endMs: 8000, long: true }],
+        }),
+      ],
+    };
+    const summary = reportSummary(report, labels, 1.3, "id");
+    expect(summary.verdict).toContain("cukup baik");
+    expect(summary.points).toEqual([
+      "Perlu ditingkatkan: Isi jawaban.",
+      "Perlu ditingkatkan: Kata pengisi.",
+      "Ada 1 pengulangan kata, misalnya \u201csaya saya\u201d.",
+      "Paling kuat: Kecepatan bicara.",
+    ]);
+  });
+
+  it("stays short for a strong session, and has no target line without a band", () => {
+    const report = { overallScore: 91, dimensionScores: [{ id: "pace", score: 100 }], answers: [answer({ fillers: [] })] };
+    expect(reportSummary(report, { pace: "Speaking pace" }, null, "en")).toEqual({
+      verdict: "The interview went well.",
+      points: ["Strongest: Speaking pace."],
+    });
+    expect(reportSummary({ ...report, overallScore: 40 }, labels, null, "id").verdict).toContain("perlu banyak latihan");
   });
 });

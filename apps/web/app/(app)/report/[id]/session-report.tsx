@@ -18,6 +18,7 @@ import {
   focusAreas,
   hasPendingContent,
   loadReport,
+  reportSummary,
   reportEmailHref,
   sessionClothing,
   sessionStats,
@@ -87,6 +88,7 @@ const COPY = defineCopy({
     areaScore: (score: string) => `Skor ${score} dari 100`,
     pace: "Tempo bicara dan penanda waktu",
     perAspect: "Skor per aspek",
+    summary: "Ringkasan",
     smile: "Senyum hanya umpan balik dan tidak dihitung dalam skor latihan.",
     clothingFormal: "Pakaian terlihat formal",
     clothingFormalText: "Pakaian Anda terlihat rapi untuk wawancara.",
@@ -137,6 +139,7 @@ const COPY = defineCopy({
     areaScore: (score: string) => `Score ${score} out of 100`,
     pace: "Speaking pace and time markers",
     perAspect: "Score per aspect",
+    summary: "Summary",
     smile: "Smile is feedback only and never counts in the practice score.",
     clothingFormal: "Your outfit looks formal",
     clothingFormalText: "Your outfit looked neat for an interview.",
@@ -374,10 +377,25 @@ export function SessionReport({
   const focus = focusAreas(report, 3, locale);
   const best = strongest(report);
   const outfit = sessionClothing(report.answers)?.label;
+  const summary = reportSummary(report, labels, fillerTarget, locale);
 
   return (
     <div className="flex flex-col gap-10">
       {header}
+
+      <section aria-labelledby="summary" className="flex flex-col gap-3 rounded-xl border border-border-default bg-surface-card p-6">
+        <h2 id="summary" className="text-label text-ink-secondary">
+          {t.summary}
+        </h2>
+        <p className="text-h3">{summary.verdict}</p>
+        {summary.points.length > 0 && (
+          <ul className="text-body flex list-disc flex-col gap-1 pl-5">
+            {summary.points.map((point) => (
+              <li key={point}>{point}</li>
+            ))}
+          </ul>
+        )}
+      </section>
 
       <div className="flex flex-col gap-6">
         <div className="grid gap-x-10 gap-y-6 sm:grid-cols-2 lg:grid-cols-4">

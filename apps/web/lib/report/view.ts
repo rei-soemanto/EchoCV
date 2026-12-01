@@ -1,5 +1,6 @@
 import rubric from "@echocv/shared/rubric.json";
 import speechSettings from "@echocv/shared/speech.json";
+import thresholds from "@echocv/shared/thresholds.json";
 
 import type { Language } from "@/lib/db/sessions";
 import type { SpeechMetrics } from "@/lib/db/speech";
@@ -268,4 +269,72 @@ export function reportEmailHref(
     `${t.link}: ${url}`,
   ];
   return `mailto:?subject=${encodeURIComponent(`${t.subject}: ${title}`)}&body=${encodeURIComponent(lines.join("\n"))}`;
+}
+
+/** Back-to-back repeats of the same word ("saya saya"), not counting lexical fillers. */
+export function repeatedWords(speech: Pick<SpeechMetrics, "words" | "fillers">): string[] {
+  const lexical = new Set(speech.fillers.filter((f) => f.kind === "lexical").map((f) => f.startMs));
+  const clean = speech.words
+    .filter((w) => !lexical.has(w.startMs))
+    .map((w) => w.text.toLowerCase().replace(/[^\p{L}\p{N}]/gu, ""));
+  return clean.filter((w, i) => w && w === clean[i - 1]);
+}
+
+const SUMMARY_COPY = {
+  id: {
+    good: "Wawancara berjalan baik.",
+    fair: "Wawancara berjalan cukup baik, dengan beberapa hal untuk diperbaiki.",
+    weak: "Wawancara ini masih perlu banyak latihan. Mulai dari satu hal di bawah.",
+    improve: (label: string) => `Perlu ditingkatkan: ${label}.`,
+    repeats: (n: number, word: string) => `Ada ${n} pengulangan kata, misalnya \u201c${word} ${word}\u201d.`,
+    fillers: (rate: string, target: string) => `Kata pengisi ${rate} per menit, di atas target ${target}.`,
+    pauses: (n: number) => `${n} jeda panjang lebih dari 2 detik.`,
+    fast: (n: number) => `Tempo terlalu cepat di ${n} jawaban.`,
+    strong: (label: string) => `Paling kuat: ${label}.`,
+  },
+  en: {
+    good: "The interview went well.",
+    fair: "The interview went fairly well, with a few things to improve.",
+    weak: "This interview still needs more practice. Start with one thing below.",
+    improve: (label: string) => `Needs work: ${label}.`,
+    repeats: (n: number, word: string) => `${n} repeated word${n === 1 ? "" : "s"}, for example \u201c${word} ${word}\u201d.`,
+    fillers: (rate: string, target: string) => `${rate} filler words per minute, above the target of ${target}.`,
+    pauses: (n: number) => `${n} long pause${n === 1 ? "" : "s"} of over 2 seconds.`,
+    fast: (n: number) => `Speaking too fast in ${n} answer${n === 1 ? "" : "s"}.`,
+    strong: (label: string) => `Strongest: ${label}.`,
+  },
+};
+
+/**
+ * A few plain sentences for the top of the report (lecturer feedback, KAN-81): one verdict, then at
+ * most four points, weakest first, so the full breakdown below is optional reading.
+ */
+export function reportSummary(
+  report: Pick<ReportView, "overallScore" | "dimensionScores" | "answers">,
+  labels: Record<string, string>,
+  fillerTargetPerMinute: number | null,
+  locale: Locale = "id",
+): { verdict: string; points: string[] } {
+  const t = SUMMARY_COPY[locale];
+  const verdict = report.overallScore >= 80 ? t.good : report.overallScore >= 60 ? t.fair : t.weak;
+  const points = focusAreas(report, 2, locale).map((area) => t.improve(labels[area.id] ?? area.id));
+
+  const speech = report.answers.map((a) => a.speechMetrics).filter((s): s is SpeechMetrics => !!s);
+  const repeats = speech.flatMap(repeatedWords);
+  if (repeats.length) points.push(t.repeats(repeats.length, repeats[0]));
+  const stats = sessionStats(report.answers);
+  if (fillerTargetPerMinute !== null && stats.fillersPerMinute !== null && stats.fillersPerMinute > fillerTargetPerMinute) {
+    points.push(t.fillers(decimal(stats.fillersPerMinute), decimal(fillerTargetPerMinute)));
+  }
+  if (stats.longPauses > 0) points.push(t.pauses(stats.longPauses));
+  const fast = speech.filter((s) => {
+    const window = fastestWindow(s);
+    return window !== null && window.wordsPerMinute > thresholds.pace[s.language].wordsPerMinute.high;
+  }).length;
+  if (fast) points.push(t.fast(fast));
+
+  const best = strongest(report);
+  const summary = points.slice(0, best ? 3 : 4);
+  if (best) summary.push(t.strong(labels[best.id] ?? best.id));
+  return { verdict, points: summary };
 }

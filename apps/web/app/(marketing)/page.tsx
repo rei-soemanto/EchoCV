@@ -109,7 +109,7 @@ export default async function Home() {
   const method = METHOD_COPY[locale];
   return (
     <div className="flex flex-1 flex-col">
-      <header className="flex items-center justify-between gap-6 border-b border-border-default px-4 py-4 md:px-12 md:py-6">
+      <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b border-border-default px-4 py-4 md:px-12 md:py-6">
         <Link href="/" className="text-h2">
           EchoCV
         </Link>
@@ -118,7 +118,7 @@ export default async function Home() {
           <a href="#paket" className="hover:text-ink-primary">{t.plans}</a>
           <a href="#kampus" className="hover:text-ink-primary">{t.campus}</a>
         </nav>
-        <div className="flex items-center gap-4">
+        <div className="flex flex-wrap items-center gap-4">
           <LocaleToggle saveToProfile={signedIn} />
           <Link href={signedIn ? "/dashboard" : "/sign-in"} className={buttonVariants({ variant: "link", size: "text" })}>
             {signedIn ? t.home : t.signIn}

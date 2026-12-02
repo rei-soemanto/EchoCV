@@ -23,5 +23,25 @@
     "[EEE]": ["uh", "uhh", "uhm", "er", "err", "eee", "ee", "eeh", "eeee"],
     "[UM]": ["um", "umm", "erm", "em", "emm", "ehm"],
     "[HMM]": ["hmm", "hm", "hmmm", "mm", "mmm"]
+  },
+  "paceStandard": {
+    "id": {
+      "lowWpm": 91.6,
+      "highWpm": 117.3,
+      "meanWpm": 104.4,
+      "kind": "normal",
+      "source": "Aliyah, Sutanto and Wiliyanto (2024). Analisis Kecepatan Bicara Orang Dewasa Normal di Surakarta. Jurnal ISO 4(2), 1-14.",
+      "url": "https://penerbitadm.pubmedia.id/index.php/iso/article/download/2047/2318/12121",
+      "note": "Normal (sedang) band, mean +/- 1 SD, for adults aged 20-25 in spontaneous conversation; 63 adults in Surakarta."
+    },
+    "en": {
+      "lowWpm": 111,
+      "highWpm": 291,
+      "meanWpm": 196,
+      "kind": "range",
+      "source": "Yuan, Liberman and Cieri (2006). Towards an integrated understanding of speaking rate in conversation. Interspeech 2006.",
+      "url": "https://www.ldc.upenn.edu/sites/default/files/interspeech2006-towards-integrated-understanding.pdf",
+      "note": "Average and range over 2,438 English telephone conversations (Switchboard), total words over total time."
+    }
   }
 }

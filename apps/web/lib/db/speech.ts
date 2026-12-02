@@ -8,7 +8,14 @@ export type SpeechMetrics = {
   durationMs: number;
   speechMs: number;
   transcript: string;
-  words: { text: string; startMs: number; endMs: number; language: Language }[];
+  words: {
+    text: string;
+    startMs: number;
+    endMs: number;
+    language: Language;
+    confidence?: number;
+    regional?: boolean;
+  }[];
   fillers: { token: string; startMs: number; endMs: number; kind: "vocal" | "lexical" }[];
   pauses: { startMs: number; endMs: number; long: boolean }[];
   speakingRateWps: number;

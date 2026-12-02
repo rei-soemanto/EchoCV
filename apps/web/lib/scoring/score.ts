@@ -23,6 +23,8 @@ export type AnswerMetrics = {
   pace_deviation: number | null;
   pitch_variation: number | null;
   mixed_word_pct: number | null;
+  unclear_word_pct: number | null;
+  regional_word_pct: number | null;
   eye_contact_pct: number | null;
   smile_pct: number | null;
   behaviour_pct: number | null;
@@ -35,6 +37,53 @@ export const RUBRIC_VERSION = rubric.version;
 const DELIVERY_DIMENSIONS = ["eye_contact", "smile", "posture", "fillers", "pace", "pauses", "voice"] as const;
 
 const round = (value: number) => Math.round(value * 10) / 10;
+
+type Word = SpeechMetrics["words"][number];
+
+export const clarityRules = rubric.clarity;
+
+export function isUnclear(word: Word, minConfidence = clarityRules.articulation.minConfidence): boolean {
+  return word.confidence !== undefined && word.confidence < minConfidence;
+}
+
+function wordPct(words: Word[], hit: (word: Word) => boolean): number {
+  return words.length ? (100 * words.filter(hit).length) / words.length : 0;
+}
+
+export function unclearShare(words: Word[]): number {
+  return wordPct(words, (w) => isUnclear(w));
+}
+
+export function showsUnclearWords(words: Word[]): boolean {
+  return unclearShare(words) > clarityRules.articulation.idealMaxPct;
+}
+
+function capBand(dimension: string, metric: string, idealMaxPct: number, zeroPct: number): Band {
+  return {
+    dimension,
+    language: "any",
+    metric,
+    ideal_low: 0,
+    ideal_high: idealMaxPct,
+    zero_low: 0,
+    zero_high: zeroPct,
+    version: rubric.version,
+  };
+}
+
+export const articulationBand = capBand(
+  "clarity_articulation",
+  "unclear_word_pct",
+  clarityRules.articulation.idealMaxPct,
+  clarityRules.articulation.zeroPct,
+);
+
+export const regionalBand = capBand(
+  "clarity_regional",
+  "regional_word_pct",
+  clarityRules.regionalLanguage.idealMaxPct,
+  clarityRules.regionalLanguage.zeroPct,
+);
 
 export function bandScore(value: number, band: Band): number {
   if (value < band.ideal_low) {
@@ -89,7 +138,9 @@ export function answerMetrics(
             : 0,
     pitch_variation:
       speech && speech.prosody.pitchMeanHz > 0 ? speech.prosody.pitchStdHz / speech.prosody.pitchMeanHz : null,
-    mixed_word_pct: speech ? (words.length ? (100 * words.filter((w) => w.language !== language).length) / words.length : 0) : null,
+    mixed_word_pct: speech ? wordPct(words, (w) => w.language !== language) : null,
+    unclear_word_pct: speech && words.some((w) => w.confidence !== undefined) ? unclearShare(words) : null,
+    regional_word_pct: speech ? wordPct(words, (w) => w.regional === true) : null,
     eye_contact_pct: visual?.eyeContactPct ?? null,
     smile_pct: visual?.smilePct ?? null,
     behaviour_pct: visual && visual.durationMs > 0 ? Math.min(100, (100 * coveredMs(visual.events)) / visual.durationMs) : null,
@@ -114,11 +165,12 @@ export function contentScore(
   inappropriateWords = 0,
 ): number {
   const mixingBand = language === "en" ? findBand(bands, "clarity_mixing", "en") : undefined;
-  const mixed =
-    mixingBand && metrics.mixed_word_pct !== null
-      ? Math.min(parts.clarity, bandScore(metrics.mixed_word_pct, mixingBand))
-      : parts.clarity;
-  const clarity = inappropriateWords > 0 ? Math.min(mixed, rubric.inappropriateLanguage.clarityMax) : mixed;
+  const caps = [parts.clarity];
+  if (mixingBand && metrics.mixed_word_pct !== null) caps.push(bandScore(metrics.mixed_word_pct, mixingBand));
+  if (metrics.unclear_word_pct !== null) caps.push(bandScore(metrics.unclear_word_pct, articulationBand));
+  if (metrics.regional_word_pct !== null) caps.push(bandScore(metrics.regional_word_pct, regionalBand));
+  if (inappropriateWords > 0) caps.push(rubric.inappropriateLanguage.clarityMax);
+  const clarity = Math.min(...caps);
   return round((parts.star + parts.relevance + clarity) / 3);
 }
 

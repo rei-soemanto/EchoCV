@@ -2,6 +2,7 @@
 
 import rubric from "@echocv/shared/rubric.json";
 import sessionSettings from "@echocv/shared/session.json";
+import speechSettings from "@echocv/shared/speech.json";
 import thresholds from "@echocv/shared/thresholds.json";
 import Image from "next/image";
 import Link from "next/link";
@@ -15,6 +16,7 @@ import {
   decimal,
   fastestWindow,
   feedbackFor,
+  flaggedWords,
   focusAreas,
   hasPendingContent,
   loadReport,
@@ -94,6 +96,15 @@ const COPY = defineCopy({
     clothingCasual: "Pakaian terlihat kasual",
     clothingCasualText: "Untuk wawancara berikutnya, kemeja berkerah atau blazer memberi kesan lebih rapi.",
     clothingNote: "Pakaian hanya umpan balik dan tidak dihitung dalam skor latihan.",
+    unclearWords: "Kata yang mungkin kurang jelas",
+    unclearNote: "Cukup banyak kata di jawaban ini yang mungkin kurang jelas terdengar, sehingga skor kejelasan turun. Ucapkan kata-kata ini lebih pelan dan utuh.",
+    regionalWords: "Kata bahasa daerah (belum didukung)",
+    regionalNote: "EchoCV belum mendukung bahasa daerah, jadi kata ini menurunkan skor kejelasan. Gunakan padanan bahasa wawancara.",
+    paceTeam: (low: number, high: number) => `Rentang target ${low}–${high} kata per menit diukur dari rekaman tim EchoCV.`,
+    paceStandard: (low: number, high: number) => `Standar terbitan: ${low}–${high} kata per menit untuk percakapan orang dewasa 20–25 tahun.`,
+    paceRange: (mean: number, low: number, high: number) =>
+      `Rujukan terbitan: rata-rata ${mean} kata per menit dalam percakapan (rentang ${low}–${high}).`,
+    source: "Sumber",
   },
   en: {
     question: (n: number) => `Question ${n}`,
@@ -144,6 +155,15 @@ const COPY = defineCopy({
     clothingCasual: "Your outfit looks casual",
     clothingCasualText: "For your next interview, a collared shirt or a blazer gives a neater impression.",
     clothingNote: "Clothing is feedback only and never counts in the practice score.",
+    unclearWords: "Words that may have been hard to hear",
+    unclearNote: "Quite a few words in this answer may have been hard to hear, so the clarity score went down. Say these words more slowly and fully.",
+    regionalWords: "Regional language words (not supported yet)",
+    regionalNote: "EchoCV does not support regional languages yet, so these words lower the clarity score. Use the interview language instead.",
+    paceTeam: (low: number, high: number) => `The target band of ${low}–${high} words per minute comes from EchoCV team recordings.`,
+    paceStandard: (low: number, high: number) => `Published standard: ${low}–${high} words per minute for adults aged 20–25 in conversation.`,
+    paceRange: (mean: number, low: number, high: number) =>
+      `Published reference: ${mean} words per minute on average in conversation (range ${low}–${high}).`,
+    source: "Source",
   },
 });
 
@@ -191,6 +211,7 @@ function Answer({ report, answer }: { report: ReportView; answer: ReportView["an
   const timed = notes.filter((f) => f.atMs !== undefined);
   const content = answer.scores?.content_feedback;
   const fastest = fastestWindow(speech);
+  const flagged = flaggedWords(speech);
   const paceHigh = thresholds.pace[speech.language].wordsPerMinute.high;
 
   return (
@@ -246,6 +267,14 @@ function Answer({ report, answer }: { report: ReportView; answer: ReportView["an
                   <mark key={j} className="bg-transparent font-semibold text-ink-warning underline">
                     {part.text}{" "}
                   </mark>
+                ) : part.regional ? (
+                  <span key={j} title={t.regionalWords} className="italic text-ink-tertiary line-through">
+                    {part.text}{" "}
+                  </span>
+                ) : part.unclear ? (
+                  <span key={j} title={t.unclearWords} className="underline decoration-dotted underline-offset-4">
+                    {part.text}{" "}
+                  </span>
                 ) : (
                   <span key={j}>{part.text} </span>
                 ),
@@ -254,6 +283,24 @@ function Answer({ report, answer }: { report: ReportView; answer: ReportView["an
           </p>
         ))}
       </div>
+      {flagged.unclear.length > 0 && (
+        <div className="flex flex-col gap-1 border-l-2 border-border-strong pl-4">
+          <p className="text-body-sm">
+            <span className="font-semibold">{t.unclearWords}:</span>{" "}
+            <span className="underline decoration-dotted underline-offset-4">{flagged.unclear.join(", ")}</span>
+          </p>
+          <p className="text-body-sm text-ink-secondary">{t.unclearNote}</p>
+        </div>
+      )}
+      {flagged.regional.length > 0 && (
+        <div className="flex flex-col gap-1 border-l-2 border-border-strong pl-4">
+          <p className="text-body-sm">
+            <span className="font-semibold">{t.regionalWords}:</span>{" "}
+            <span className="italic">{flagged.regional.join(", ")}</span>
+          </p>
+          <p className="text-body-sm text-ink-secondary">{t.regionalNote}</p>
+        </div>
+      )}
       {answer.contentStatus === "not_scored" && (
         <p className="text-body-sm text-ink-secondary">
           {speech.words.length < 3
@@ -372,6 +419,7 @@ export function SessionReport({
   const wpmBand = thresholds.pace[language].wordsPerMinute;
   const low = Math.round(wpmBand.low);
   const high = Math.round(wpmBand.high);
+  const standard = speechSettings.paceStandard[language];
   const focus = focusAreas(report, 3, locale);
   const best = strongest(report);
   const outfit = sessionClothing(report.answers)?.label;
@@ -457,6 +505,18 @@ export function SessionReport({
             locale={locale}
           />
         )}
+        <div className="flex flex-col gap-1">
+          <p className="text-body-sm text-ink-secondary">{t.paceTeam(low, high)}</p>
+          <p className="text-body-sm text-ink-secondary">
+            {standard.kind === "normal"
+              ? t.paceStandard(Math.round(standard.lowWpm), Math.round(standard.highWpm))
+              : t.paceRange(Math.round(standard.meanWpm), Math.round(standard.lowWpm), Math.round(standard.highWpm))}{" "}
+            {t.source}:{" "}
+            <a href={standard.url} target="_blank" rel="noreferrer" className="underline">
+              {standard.source}
+            </a>
+          </p>
+        </div>
         {report.answers.map((answer) => (
           <Answer key={answer.answerIndex} report={report} answer={answer} />
         ))}

@@ -1,3 +1,4 @@
+import rubric from "@echocv/shared/rubric.json";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const USER = "11111111-1111-4111-8111-111111111111";
@@ -117,9 +118,9 @@ describe("POST /api/reports", () => {
     expect(llm).toHaveBeenCalledWith("Tell me about yourself", "I built the payments API", "en");
     expect(llm).toHaveBeenCalledTimes(1);
 
-    expect(db.reports[0]).toMatchObject({ session_id: SESSION, user_id: USER, overall_score: report.overallScore, rubric_version: "0.3.0" });
+    expect(db.reports[0]).toMatchObject({ session_id: SESSION, user_id: USER, overall_score: report.overallScore, rubric_version: rubric.version });
     expect(db.reports[0].model_versions).toMatchObject({ scoring_bands: "0.1.0" });
-    expect(db.answers[0]).toMatchObject({ content_status: "scored", rubric_version: "0.3.0" });
+    expect(db.answers[0]).toMatchObject({ content_status: "scored", rubric_version: rubric.version });
     expect(db.answers[0].scores).toMatchObject({ content: 80, content_feedback: { improvement: "Describe the situation first." } });
 
     expect(removed).toEqual([]);
@@ -238,7 +239,7 @@ describe("GET /api/reports", () => {
     const response = await get(SESSION);
     expect(response.status).toBe(200);
     const body = await response.json();
-    expect(body).toMatchObject({ sessionId: SESSION, rubricVersion: "0.3.0", contentStatus: "scored" });
+    expect(body).toMatchObject({ sessionId: SESSION, rubricVersion: rubric.version, contentStatus: "scored" });
     expect(body.answers).toEqual([
       expect.objectContaining({ answerIndex: 0, question: "Tell me about yourself", status: "analyzed", transcript: "I built the payments API" }),
       expect.objectContaining({ answerIndex: 1, status: "failed", transcript: null }),

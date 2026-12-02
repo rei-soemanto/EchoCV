@@ -20,6 +20,7 @@ let ortModule: Promise<Ort> | null = null;
 export function loadOrt(): Promise<Ort> {
   ortModule ??= import("onnxruntime-web").then((ort) => {
     if (typeof location !== "undefined") ort.env.wasm.wasmPaths = ORT_WASM_URL;
+    if (typeof Worker !== "undefined" && !hasWebGpu()) ort.env.wasm.proxy = true;
     return ort;
   });
   return ortModule;
@@ -91,7 +92,7 @@ async function runNow(
   shape: number[],
 ): Promise<{ data: Float32Array; dims: readonly number[] }> {
   const ort = await loadOrt();
-  const tensor: Tensor = new ort.Tensor("float32", input, shape);
+  const tensor: Tensor = new ort.Tensor("float32", ort.env.wasm.proxy ? input.slice() : input, shape);
   const outputs = await model.session.run({ [model.inputName]: tensor });
   const output = outputs[model.outputName];
   const data = output.data as Float32Array;

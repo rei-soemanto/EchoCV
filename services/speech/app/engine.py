@@ -64,7 +64,7 @@ class LocalEngine:
             beam_size=self.cfg.beam_size,
         )
         return [
-            RawWord(w.word, round(w.start * 1000), round(w.end * 1000))
+            RawWord(w.word, round(w.start * 1000), round(w.end * 1000), w.probability)
             for segment in segments
             for w in segment.words or []
         ]

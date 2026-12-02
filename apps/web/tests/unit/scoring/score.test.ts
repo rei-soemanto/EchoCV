@@ -169,6 +169,40 @@ describe("contentScore", () => {
     expect(contentScore(parts, answerMetrics(mostlyIndonesian, null, "en"), bands, "en")).toBe(56.7);
   });
 
+  it("lets many unclear words lower only clarity, in both languages (KAN-82)", () => {
+    const { minConfidence, zeroPct } = rubric.clarity.articulation;
+    const unclear = speech({ words: speech().words.map((word) => ({ ...word, language: "en" as const, confidence: minConfidence / 2 })) });
+    const metrics = answerMetrics(unclear, null, "id");
+    expect(metrics.unclear_word_pct).toBe(100);
+    expect(100).toBeGreaterThanOrEqual(zeroPct);
+    expect(contentScore(parts, metrics, bands, "id")).toBe(56.7);
+    const clear = speech({ words: speech().words.map((word) => ({ ...word, confidence: 0.99 })) });
+    expect(answerMetrics(clear, null, "en").unclear_word_pct).toBe(0);
+  });
+
+  it("skips articulation for older metrics without word confidence", () => {
+    expect(answerMetrics(speech(), null, "en").unclear_word_pct).toBeNull();
+  });
+
+  it("lets regional-language words lower only clarity, in both languages (KAN-82)", () => {
+    const javanese = speech({ words: speech().words.map((word) => ({ ...word, language: "id" as const, regional: true })) });
+    const metrics = answerMetrics(javanese, null, "id");
+    expect(metrics.regional_word_pct).toBe(100);
+    expect(contentScore(parts, metrics, bands, "id")).toBe(56.7);
+    const twenty = Array.from({ length: 20 }, (_, i) => ({ text: `w${i}`, startMs: i * 100, endMs: i * 100 + 80, language: "en" as const }));
+    const one = speech({ words: twenty.map((word, i) => ({ ...word, regional: i === 0 })) });
+    const score = contentScore(parts, answerMetrics(one, null, "en"), bands, "en");
+    expect(score).toBeLessThan(80);
+    expect(score).toBeGreaterThan(56.7);
+  });
+
+  it("never lets articulation or regional words change delivery scores", () => {
+    const words = speech().words.map((word) => ({ ...word, confidence: 0.01, regional: true }));
+    expect(deliveryScores(answerMetrics(speech({ words }), null, "en"), bands, "en")).toEqual(
+      deliveryScores(answerMetrics(speech(), null, "en"), bands, "en"),
+    );
+  });
+
   it("never lowers content for mixing in an Indonesian session (BR-28)", () => {
     const mixed = speech({ words: speech().words.map((word) => ({ ...word, language: "en" as const })) });
     expect(contentScore(parts, answerMetrics(mixed, null, "id"), bands, "id")).toBe(80);

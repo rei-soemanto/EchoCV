@@ -9,6 +9,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { ChoiceGroup } from "@/components/ui/choice-group";
 import { useLocale } from "@/lib/i18n/client";
 import { defineCopy } from "@/lib/i18n/locale";
+import { METHOD_COPY } from "@/lib/method-copy";
 import { levelExplanation, questionSetExplanation, roleExplanation } from "@/lib/practice/setup";
 
 const LANGUAGES: Record<string, string> = { id: "Bahasa Indonesia", en: "English" };
@@ -231,6 +232,8 @@ export function SetupForm({ enums, quick, language }: { enums: SetupEnums; quick
           {busy ? t.preparing : choices.mode === "upload" ? t.toUpload : t.toCalibration}
         </button>
         <p className="text-body-sm text-ink-secondary">{t.quota}</p>
+        <p className="text-body-sm text-ink-secondary">{METHOD_COPY[locale].style}</p>
+        <p className="text-body-sm text-ink-secondary">{METHOD_COPY[locale].star}</p>
       </aside>
     </form>
   );

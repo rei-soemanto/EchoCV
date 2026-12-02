@@ -1,0 +1,133 @@
+{
+  "articulation": {
+    "unclear_definition": "speechocean762 expert word accuracy <= 3",
+    "words": 3198,
+    "unclear_words": 178,
+    "auc_low_confidence": 0.795,
+    "min_confidence": 0.45,
+    "at_cutoff": {
+      "precision": 0.214,
+      "recall": 0.32,
+      "f1": 0.257
+    },
+    "grid": {
+      "0.05": {
+        "precision": 0.233,
+        "recall": 0.056,
+        "f1": 0.09
+      },
+      "0.1": {
+        "precision": 0.31,
+        "recall": 0.101,
+        "f1": 0.153
+      },
+      "0.15": {
+        "precision": 0.295,
+        "recall": 0.129,
+        "f1": 0.18
+      },
+      "0.2": {
+        "precision": 0.252,
+        "recall": 0.146,
+        "f1": 0.185
+      },
+      "0.25": {
+        "precision": 0.254,
+        "recall": 0.185,
+        "f1": 0.214
+      },
+      "0.3": {
+        "precision": 0.233,
+        "recall": 0.208,
+        "f1": 0.22
+      },
+      "0.35": {
+        "precision": 0.22,
+        "recall": 0.236,
+        "f1": 0.228
+      },
+      "0.4": {
+        "precision": 0.214,
+        "recall": 0.275,
+        "f1": 0.241
+      },
+      "0.45": {
+        "precision": 0.214,
+        "recall": 0.32,
+        "f1": 0.257
+      },
+      "0.5": {
+        "precision": 0.187,
+        "recall": 0.337,
+        "f1": 0.24
+      },
+      "0.55": {
+        "precision": 0.174,
+        "recall": 0.371,
+        "f1": 0.237
+      },
+      "0.6": {
+        "precision": 0.173,
+        "recall": 0.433,
+        "f1": 0.247
+      },
+      "0.65": {
+        "precision": 0.16,
+        "recall": 0.461,
+        "f1": 0.237
+      },
+      "0.7": {
+        "precision": 0.159,
+        "recall": 0.528,
+        "f1": 0.244
+      },
+      "0.75": {
+        "precision": 0.146,
+        "recall": 0.556,
+        "f1": 0.232
+      },
+      "0.8": {
+        "precision": 0.142,
+        "recall": 0.629,
+        "f1": 0.231
+      },
+      "0.85": {
+        "precision": 0.137,
+        "recall": 0.708,
+        "f1": 0.23
+      },
+      "0.9": {
+        "precision": 0.123,
+        "recall": 0.742,
+        "f1": 0.21
+      },
+      "0.95": {
+        "precision": 0.113,
+        "recall": 0.843,
+        "f1": 0.2
+      }
+    },
+    "team_unclear_pct": {
+      "answers": 24,
+      "median": 2.95,
+      "p90": 5.89
+    },
+    "poor_utterances_unclear_pct": {
+      "definition": "speechocean762 utterance accuracy <= 4",
+      "utterances": 35,
+      "median": 20.0
+    },
+    "band": {
+      "idealMaxPct": 5.9,
+      "zeroPct": 20.0
+    }
+  },
+  "regional": {
+    "javanese_clips": 60,
+    "javanese_clips_with_a_flag": 0.517,
+    "javanese_regional_pct_median": 9.5,
+    "team_answers": 24,
+    "team_answers_with_a_flag": 0.0,
+    "team_regional_pct_max": 0.0
+  }
+}

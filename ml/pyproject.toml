@@ -25,6 +25,7 @@ dependencies = [
     "torchvision",
     "transformers>=5",
     "ultralytics",
+    "wordfreq>=3.1",
 ]
 
 [dependency-groups]

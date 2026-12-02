@@ -6,6 +6,7 @@ import { PlanCards } from "@/components/plan-cards";
 import { FeedbackMarker, PaceMeter, TimecodeTape } from "@/components/report-parts";
 import { buttonVariants } from "@/components/ui/button";
 import { getLocale } from "@/lib/i18n/server";
+import { METHOD_COPY } from "@/lib/method-copy";
 import { institutionNote, localizePlans, PLANS } from "@/lib/plans";
 import { createClient } from "@/lib/supabase/server";
 
@@ -105,9 +106,10 @@ export default async function Home() {
   const signedIn = Boolean(data?.claims);
   const locale = await getLocale();
   const t = COPY[locale];
+  const method = METHOD_COPY[locale];
   return (
     <div className="flex flex-1 flex-col">
-      <header className="flex items-center justify-between gap-6 border-b border-border-default px-4 py-4 md:px-12 md:py-6">
+      <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b border-border-default px-4 py-4 md:px-12 md:py-6">
         <Link href="/" className="text-h2">
           EchoCV
         </Link>
@@ -116,7 +118,7 @@ export default async function Home() {
           <a href="#paket" className="hover:text-ink-primary">{t.plans}</a>
           <a href="#kampus" className="hover:text-ink-primary">{t.campus}</a>
         </nav>
-        <div className="flex items-center gap-4">
+        <div className="flex flex-wrap items-center gap-4">
           <LocaleToggle saveToProfile={signedIn} />
           <Link href={signedIn ? "/dashboard" : "/sign-in"} className={buttonVariants({ variant: "link", size: "text" })}>
             {signedIn ? t.home : t.signIn}
@@ -164,6 +166,22 @@ export default async function Home() {
               ))}
             </div>
           </figure>
+        </section>
+
+        <section id="manfaat" className={`${section} flex flex-col gap-10`}>
+          <div className="flex flex-col gap-2">
+            <h2 className="text-h2">{method.getTitle}</h2>
+            <p className="text-body text-ink-secondary">{method.style}</p>
+          </div>
+          <ul className="grid gap-12 md:grid-cols-2 xl:grid-cols-4">
+            {method.get.map(([title, body]) => (
+              <li key={title} className="flex flex-col gap-3 border-t border-ink-primary pt-4">
+                <h3 className="text-h3">{title}</h3>
+                <p className="text-body text-ink-secondary">{body}</p>
+              </li>
+            ))}
+          </ul>
+          <p className="text-body-sm text-ink-secondary">{method.star}</p>
         </section>
 
         <section id="cara-kerja" className={`${section} flex flex-col gap-10`}>

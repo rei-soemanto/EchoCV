@@ -19,6 +19,7 @@ import {
   sessionStats,
   strongest,
   timecode,
+  flaggedWords,
   transcriptLines,
   type ReportView,
 } from "@/lib/report/view";
@@ -136,12 +137,44 @@ describe("report helpers", () => {
     );
     expect(lines.map((l) => l.atMs)).toEqual([0, 2000]);
     expect(lines[0].parts).toEqual([
-      { text: "Saya", filler: false },
-      { text: "eee", filler: true },
-      { text: "anu", filler: true },
-      { text: "senang.", filler: false },
+      { text: "Saya", filler: false, unclear: false, regional: false },
+      { text: "eee", filler: true, unclear: false, regional: false },
+      { text: "anu", filler: true, unclear: false, regional: false },
+      { text: "senang.", filler: false, unclear: false, regional: false },
     ]);
     expect(lines[1].parts.some((p) => p.filler)).toBe(false);
+  });
+
+  it("marks unclear and regional-language words but never a filler", () => {
+    const min = rubric.clarity.articulation.minConfidence;
+    const metrics = speech({
+      words: [
+        { ...word("Saya", 0), confidence: 0.99 },
+        { ...word("ora", 400), confidence: 0.2, regional: true },
+        { ...word("arsitektur,", 800), confidence: min / 2 },
+        { ...word("anu", 1200), confidence: min / 2 },
+        { ...word("lama.", 1600) },
+      ],
+      fillers: [{ token: "anu", startMs: 1200, endMs: 1500, kind: "lexical" }],
+    });
+    expect(transcriptLines(metrics)[0].parts.map((p) => [p.text, p.unclear, p.regional])).toEqual([
+      ["Saya", false, false],
+      ["ora", false, true],
+      ["arsitektur,", true, false],
+      ["anu", false, false],
+      ["lama.", false, false],
+    ]);
+    expect(flaggedWords(metrics)).toEqual({ unclear: ["arsitektur"], regional: ["ora"] });
+  });
+
+  it("lists unclear words only when the answer has more than usual", () => {
+    const { minConfidence, idealMaxPct } = rubric.clarity.articulation;
+    const count = Math.ceil(100 / idealMaxPct) + 1;
+    const words = Array.from({ length: count }, (_, i) => ({ ...word(`kata${i}`, i * 300), confidence: 0.99 }));
+    words[0] = { ...words[0], confidence: minConfidence / 2 };
+    const metrics = speech({ words, fillers: [] });
+    expect(flaggedWords(metrics).unclear).toEqual([]);
+    expect(transcriptLines(metrics).flatMap((l) => l.parts).some((p) => p.unclear)).toBe(false);
   });
 
   it("leads with the aspects that cost the most points, each with a next step", () => {

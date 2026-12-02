@@ -9,6 +9,8 @@ from app.analysis import (
     analyze,
     clean,
     find_pauses,
+    fold,
+    is_regional,
     lexical_filler_indexes,
     syllables,
     tag_language,
@@ -112,6 +114,35 @@ def test_analyze_builds_metrics_that_match_the_shared_schema():
     assert out.prosody.pitch_mean_hz == 180.0
     assert out.prosody.pitch_std_hz == 25.1
     assert out.prosody.volume_mean_db == FLOOR_DB
+
+
+def test_words_carry_whisper_confidence_and_a_regional_flag():
+    words = [
+        RawWord(" Saya", 0, 300, 0.97),
+        RawWord(" ora", 300, 600, 0.41),
+        RawWord(" kowe.", 600, 900, 1.3),
+    ]
+    engine = FakeEngine(words, [(0, 900)])
+    cfg = settings()
+    out = analyze(engine.audio, "id", 0, engine, cfg)
+    assert [w.confidence for w in out.words] == [0.97, 0.41, 1.0]
+    assert [w.regional for w in out.words] == [False, True, True]
+    dumped = out.model_dump(by_alias=True)["words"][1]
+    assert dumped["confidence"] == 0.41 and dumped["regional"] is True
+
+
+def test_regional_words_match_without_case_accents_or_punctuation():
+    words = settings().regional_words
+    assert "ora" in words and "saya" not in words and "project" not in words
+    assert fold(" Nggawé,") == "nggawe"
+    assert is_regional("Ora!", words)
+    assert not is_regional("kerja", words)
+
+
+def test_regional_list_has_no_common_indonesian_or_english_words():
+    words = settings().regional_words
+    for common in ("dan", "yang", "saya", "kerja", "tim", "the", "and", "team", "project"):
+        assert common not in words
 
 
 def test_silence_gives_empty_metrics():

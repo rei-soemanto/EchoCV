@@ -1,14 +1,18 @@
+import json
 import re
 from collections import Counter
+
+from common.paths import SHARED
 
 EEE, UM, HMM = "[EEE]", "[UM]", "[HMM]"
 TOKENS = (EEE, UM, HMM)
 
-FORMS = {
-    **dict.fromkeys(("uh", "uhh", "uhm", "er", "err", "eee", "ee", "eeh", "eeee"), EEE),
-    **dict.fromkeys(("um", "umm", "erm", "em", "emm", "ehm"), UM),
-    **dict.fromkeys(("hmm", "hm", "hmmm", "mm", "mmm"), HMM),
-}
+_SPEECH = json.loads((SHARED / "speech.json").read_text(encoding="utf-8"))
+FORMS = {form: token for token, forms in _SPEECH["vocalFillerForms"].items() for form in forms}
+_DRAWN = _SPEECH["drawnOutFiller"]
+DRAWN_OUT = re.compile(
+    "([" + _DRAWN["vowels"] + "])" + chr(92) + "1{" + str(_DRAWN["minLength"] - 1) + ",}h*"
+)
 
 _EDGE = re.compile(r"^([^\w\[\]]*)(.*?)([^\w\[\]]*)$")
 _TOKEN_RE = re.compile(r"\[(EEE|UM|HMM)\]")
@@ -17,6 +21,8 @@ _TOKEN_RE = re.compile(r"\[(EEE|UM|HMM)\]")
 def _map_word(word: str) -> str:
     lead, core, trail = _EDGE.match(word).groups()
     token = FORMS.get(core.lower())
+    if token is None and DRAWN_OUT.fullmatch(core.lower()):
+        token = _DRAWN["token"]
     return f"{lead}{token}{trail}" if token else word
 
 

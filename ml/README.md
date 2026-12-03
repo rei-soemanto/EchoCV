@@ -62,6 +62,16 @@ uv run python -m calib.export_thresholds        # -> shared/thresholds.json
 uv run python report.py                         # -> docs/model-report-v0.md
 ```
 
+## Filler evaluation on the team's answers
+
+Scores fillers and word error rate against the hand-corrected in-house transcripts (rows marked
+`checked` after `whisper.inhouse_review`), for the v0 drafts and, with `--service`, for the speech
+service's own decoding settings from `shared/speech.json`:
+
+```bash
+uv run python -m whisper.evaluate_inhouse --service --device cuda   # -> artifacts/whisper/inhouse_metrics.json
+```
+
 ## Clarity: articulation and regional language
 
 The Javanese word list in `shared/regional-words.json` comes from OpenSLR 35 transcripts and the

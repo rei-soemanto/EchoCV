@@ -10,6 +10,7 @@ import {
   reportSummary,
   decimal,
   fastestWindow,
+  fastStretches,
   fillerTarget,
   focusAreas,
   hasPendingContent,
@@ -235,6 +236,36 @@ describe("report helpers", () => {
     ] as unknown as ReportView["answers"];
     expect(sessionStats(answers)).toEqual({ fillersPerMinute: 1, longPauses: 1, wordsPerMinute: 90 });
     expect(sessionStats([])).toEqual({ fillersPerMinute: null, longPauses: 0, wordsPerMinute: null });
+  });
+});
+
+describe("fastStretches", () => {
+  const burst = (fromMs: number, toMs: number, everyMs: number) =>
+    Array.from({ length: Math.floor((toMs - fromMs) / everyMs) }, (_, i) => word(`w${fromMs + i}`, fromMs + i * everyMs));
+  const metrics = speech({
+    durationMs: 90_000,
+    words: [...burst(0, 15_000, 250), ...burst(15_000, 45_000, 1_000), ...burst(45_000, 60_000, 250), ...burst(60_000, 90_000, 1_000)],
+  });
+
+  it("marks every too-fast stretch once, in time order, not only the fastest", () => {
+    const found = fastStretches(metrics, 150, 15_000);
+    expect(found.map((s) => [s.startMs, s.endMs])).toEqual([
+      [0, 15_000],
+      [45_000, 60_000],
+    ]);
+    expect(found.every((s) => s.wordsPerMinute > 150)).toBe(true);
+    for (let i = 1; i < found.length; i++) expect(found[i].startMs).toBeGreaterThanOrEqual(found[i - 1].endMs);
+  });
+
+  it("keeps the fastest ones when there are more than the limit", () => {
+    const one = fastStretches(metrics, 150, 15_000, 1);
+    expect(one).toHaveLength(1);
+    expect(one[0].wordsPerMinute).toBe(fastestWindow(metrics, 15_000)!.wordsPerMinute);
+  });
+
+  it("finds nothing when the whole answer is at a comfortable pace", () => {
+    expect(fastStretches(metrics, 1_000, 15_000)).toEqual([]);
+    expect(fastStretches(speech({ durationMs: 5_000, words: burst(0, 5_000, 100) }), 150, 15_000)).toEqual([]);
   });
 });
 

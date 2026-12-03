@@ -35,3 +35,19 @@ def test_filler_prf_counts_per_utterance():
 
 def test_for_wer_strips_fillers_and_punctuation():
     assert for_wer("[EEE] Saya, um, pernah memimpin proyek.") == "saya pernah memimpin proyek"
+
+
+def test_drawn_out_vowels_count_as_eee_but_short_words_do_not():
+    assert to_target("Aaa... saya eeeee, uuu kerja") == "[EEE]... saya [EEE], [EEE] kerja"
+    assert to_target("UU PDP aa apa") == "UU PDP aa apa"
+
+
+def test_forms_come_from_the_shared_speech_settings():
+    import json
+
+    from common.paths import SHARED
+
+    speech = json.loads((SHARED / "speech.json").read_text(encoding="utf-8"))
+    for token, forms in speech["vocalFillerForms"].items():
+        for form in forms:
+            assert to_target(form) == token

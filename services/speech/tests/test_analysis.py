@@ -30,6 +30,18 @@ def test_vocal_fillers_match_tokens_and_spoken_forms():
     assert vocal_token("saya", forms) is None
 
 
+def test_drawn_out_vowels_are_vocal_fillers_but_not_short_words():
+    cfg = settings()
+
+    def token(text):
+        return vocal_token(text, cfg.vocal_forms, cfg.drawn_out, cfg.drawn_out_token)
+
+    for drawn in ("Aaa...", "aaaaah", "eeeeee,", "Uuu", "uuuuu"):
+        assert token(drawn) == "[EEE]"
+    for word in ("UU", "aa", "apa", "uuh-uuh", "oooh", "eee-commerce"):
+        assert token(word) is None
+
+
 def test_clean_keeps_inner_hyphens():
     assert clean(" Teman-teman,") == "teman-teman"
 

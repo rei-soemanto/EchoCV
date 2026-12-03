@@ -1,5 +1,6 @@
 import json
 import os
+import re
 from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
@@ -35,6 +36,8 @@ class SpeechSettings:
     vocal_forms: dict[str, str]
     lexical_fillers: dict[str, frozenset[str]]
     regional_words: frozenset[str] = frozenset()
+    drawn_out: re.Pattern[str] | None = None
+    drawn_out_token: str = ""
 
 
 @dataclass(frozen=True)
@@ -49,6 +52,10 @@ def _read(name: str) -> dict:
     return json.loads((SHARED_DIR / name).read_text(encoding="utf-8"))
 
 
+def drawn_out_pattern(vowels: str, min_length: int) -> re.Pattern[str]:
+    return re.compile(rf"([{vowels}])\1{{{min_length - 1},}}h*")
+
+
 def vocal_forms(tokens: list[str], spoken: dict[str, list[str]]) -> dict[str, str]:
     forms = {token.lower(): token for token in tokens}
     for token, words in spoken.items():
@@ -59,6 +66,7 @@ def vocal_forms(tokens: list[str], spoken: dict[str, list[str]]) -> dict[str, st
 @cache
 def settings() -> SpeechSettings:
     speech, labels = _read("speech.json"), _read("labels.json")
+    drawn = speech["drawnOutFiller"]
     vad = speech["vad"]
     lexical = labels["lexicalFillers"]
     return SpeechSettings(
@@ -80,6 +88,8 @@ def settings() -> SpeechSettings:
         vocal_forms=vocal_forms(labels["fillerTokens"], speech["vocalFillerForms"]),
         lexical_fillers={lang: frozenset(lexical.get(lang, [])) for lang in ("id", "en")},
         regional_words=frozenset(_read("regional-words.json")["words"]),
+        drawn_out=drawn_out_pattern(drawn["vowels"], drawn["minLength"]),
+        drawn_out_token=drawn["token"],
     )
 
 

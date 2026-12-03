@@ -1,0 +1,260 @@
+{
+  "segments": 100,
+  "v0": {
+    "all": {
+      "n": 100,
+      "fillers": {
+        "EEE": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 93
+        },
+        "UM": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "support": 0
+        },
+        "HMM": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 3
+        },
+        "all": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 96
+        }
+      },
+      "wer": 0.013950727218759276,
+      "cer": 0.004805125467164976
+    },
+    "language:en": {
+      "n": 31,
+      "fillers": {
+        "EEE": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 32
+        },
+        "UM": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "support": 0
+        },
+        "HMM": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "support": 0
+        },
+        "all": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 32
+        }
+      },
+      "wer": 0.03362151777137368,
+      "cer": 0.009690290708721261
+    },
+    "language:id": {
+      "n": 69,
+      "fillers": {
+        "EEE": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 61
+        },
+        "UM": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "support": 0
+        },
+        "HMM": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 3
+        },
+        "all": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 64
+        }
+      },
+      "wer": 0.005154639175257732,
+      "cer": 0.0028959679215860993
+    },
+    "person:p01": {
+      "n": 100,
+      "fillers": {
+        "EEE": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 93
+        },
+        "UM": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "support": 0
+        },
+        "HMM": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 3
+        },
+        "all": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 96
+        }
+      },
+      "wer": 0.013950727218759276,
+      "cer": 0.004805125467164976
+    }
+  },
+  "people": [
+    "p01"
+  ],
+  "drawn_out_fillers_in_v0": 0,
+  "service": {
+    "all": {
+      "n": 100,
+      "fillers": {
+        "EEE": {
+          "precision": 0.8365384615384616,
+          "recall": 0.9354838709677419,
+          "f1": 0.883248730964467,
+          "support": 93
+        },
+        "UM": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "support": 0
+        },
+        "HMM": {
+          "precision": 0.5,
+          "recall": 0.3333333333333333,
+          "f1": 0.4,
+          "support": 3
+        },
+        "all": {
+          "precision": 0.7787610619469026,
+          "recall": 0.9166666666666666,
+          "f1": 0.8421052631578947,
+          "support": 96
+        }
+      },
+      "wer": 0.08934401899673494,
+      "cer": 0.040843566470902294
+    },
+    "language:en": {
+      "n": 31,
+      "fillers": {
+        "EEE": {
+          "precision": 0.9696969696969697,
+          "recall": 1.0,
+          "f1": 0.9846153846153847,
+          "support": 32
+        },
+        "UM": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "support": 0
+        },
+        "HMM": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "support": 0
+        },
+        "all": {
+          "precision": 0.9411764705882353,
+          "recall": 1.0,
+          "f1": 0.9696969696969697,
+          "support": 32
+        }
+      },
+      "wer": 0.08837656099903939,
+      "cer": 0.03382101463043891
+    },
+    "language:id": {
+      "n": 69,
+      "fillers": {
+        "EEE": {
+          "precision": 0.7746478873239436,
+          "recall": 0.9016393442622951,
+          "f1": 0.8333333333333333,
+          "support": 61
+        },
+        "UM": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "support": 0
+        },
+        "HMM": {
+          "precision": 0.5,
+          "recall": 0.3333333333333333,
+          "f1": 0.4,
+          "support": 3
+        },
+        "all": {
+          "precision": 0.7088607594936709,
+          "recall": 0.875,
+          "f1": 0.7832167832167832,
+          "support": 64
+        }
+      },
+      "wer": 0.0897766323024055,
+      "cer": 0.04358802999925744
+    },
+    "person:p01": {
+      "n": 100,
+      "fillers": {
+        "EEE": {
+          "precision": 0.8365384615384616,
+          "recall": 0.9354838709677419,
+          "f1": 0.883248730964467,
+          "support": 93
+        },
+        "UM": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "support": 0
+        },
+        "HMM": {
+          "precision": 0.5,
+          "recall": 0.3333333333333333,
+          "f1": 0.4,
+          "support": 3
+        },
+        "all": {
+          "precision": 0.7787610619469026,
+          "recall": 0.9166666666666666,
+          "f1": 0.8421052631578947,
+          "support": 96
+        }
+      },
+      "wer": 0.08934401899673494,
+      "cer": 0.040843566470902294
+    }
+  },
+  "drawn_out_fillers_in_service": 0
+}

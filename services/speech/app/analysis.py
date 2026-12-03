@@ -50,8 +50,18 @@ def is_regional(text: str, words: frozenset[str]) -> bool:
     return fold(text) in words
 
 
-def vocal_token(text: str, forms: dict[str, str]) -> str | None:
-    return forms.get(clean(text))
+def vocal_token(
+    text: str,
+    forms: dict[str, str],
+    drawn_out: re.Pattern[str] | None = None,
+    drawn_out_token: str = "",
+) -> str | None:
+    word = clean(text)
+    if word in forms:
+        return forms[word]
+    if drawn_out is not None and drawn_out.fullmatch(word):
+        return drawn_out_token
+    return None
 
 
 def syllables(text: str, language: Language) -> int:
@@ -111,7 +121,11 @@ def analyze(
 ) -> SpeechMetrics:
     speech = engine.speech_segments(audio)
     raw = [w for w in engine.transcribe(audio, language, speech) if clean(w.text)]
-    vocal = {i: t for i, w in enumerate(raw) if (t := vocal_token(w.text, cfg.vocal_forms))}
+    vocal = {
+        i: t
+        for i, w in enumerate(raw)
+        if (t := vocal_token(w.text, cfg.vocal_forms, cfg.drawn_out, cfg.drawn_out_token))
+    }
     lexical = lexical_filler_indexes(
         raw, set(vocal), cfg.lexical_fillers[language], cfg.lexical_filler_gap_ms
     )

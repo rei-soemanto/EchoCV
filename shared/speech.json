@@ -24,6 +24,7 @@
     "[UM]": ["um", "umm", "erm", "em", "emm", "ehm"],
     "[HMM]": ["hmm", "hm", "hmmm", "mm", "mmm"]
   },
+  "drawnOutFiller": { "token": "[EEE]", "vowels": "aeu", "minLength": 3 },
   "paceStandard": {
     "id": {
       "lowWpm": 91.6,

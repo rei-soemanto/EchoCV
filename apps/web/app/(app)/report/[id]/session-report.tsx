@@ -8,6 +8,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
+import { FastParts, type FastPartsCopy } from "@/components/fast-parts";
 import { FeedbackMarker, PaceMeter, TimecodeTape } from "@/components/report-parts";
 import { Badge } from "@/components/ui/badge";
 import { estimate, ProgressBar, useElapsed } from "@/components/ui/progress-bar";
@@ -15,6 +16,7 @@ import { buttonVariants } from "@/components/ui/button";
 import {
   decimal,
   fastestWindow,
+  fastStretches,
   feedbackFor,
   flaggedWords,
   focusAreas,
@@ -58,6 +60,19 @@ const COPY = defineCopy({
     fastNote: (high: number) =>
       `Di bagian ini Anda bicara di atas ${high} kata per menit. Ambil napas di akhir kalimat agar tempo turun.`,
     fastOk: "Tempo bagian tercepat ini masih dalam batas yang nyaman.",
+    fastParts: {
+      title: "Bagian yang terlalu cepat",
+      note: "Putar setiap bagian untuk mendengar tempo Anda. Ambil napas di akhir kalimat agar tempo turun.",
+      wpm: (n: number) => `${n} kata per menit`,
+      tooFast: "Terlalu cepat",
+      play: "Putar",
+      stop: "Berhenti",
+      loading: "Memuat…",
+      gone: "Rekaman jawaban ini sudah dihapus otomatis setelah 7 hari, jadi bagian ini tidak bisa diputar lagi.",
+      error: "Rekaman tidak bisa diputar. Coba lagi.",
+      until: (date: string) => `Rekaman bisa diputar sampai ${date}, lalu dihapus otomatis.`,
+      dateLocale: "id-ID",
+    } satisfies FastPartsCopy,
     wholeAnswer: "Sepanjang jawaban",
     noNotes: "Tidak ada catatan penyampaian untuk jawaban ini.",
     transcript: "Transkrip",
@@ -118,6 +133,19 @@ const COPY = defineCopy({
     fastNote: (high: number) =>
       `Here you spoke faster than ${high} words per minute. Take a breath at the end of each sentence to slow down.`,
     fastOk: "Your fastest stretch is still at a comfortable pace.",
+    fastParts: {
+      title: "Parts that were too fast",
+      note: "Play each part to hear your pace. Take a breath at the end of each sentence to slow down.",
+      wpm: (n: number) => `${n} words per minute`,
+      tooFast: "Too fast",
+      play: "Play",
+      stop: "Stop",
+      loading: "Loading…",
+      gone: "This answer's recording was deleted automatically after 7 days, so these parts can no longer be played.",
+      error: "The recording could not be played. Try again.",
+      until: (date: string) => `The recording can be played until ${date}, then it is deleted automatically.`,
+      dateLocale: "en-GB",
+    } satisfies FastPartsCopy,
     wholeAnswer: "Whole answer",
     noNotes: "No delivery notes for this answer.",
     transcript: "Transcript",
@@ -191,7 +219,15 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
-function Answer({ report, answer }: { report: ReportView; answer: ReportView["answers"][number] }) {
+function Answer({
+  report,
+  answer,
+  sessionId,
+}: {
+  report: ReportView;
+  answer: ReportView["answers"][number];
+  sessionId: string;
+}) {
   const locale = useLocale();
   const t = COPY[locale];
   const labels = LABELS[locale];
@@ -216,6 +252,9 @@ function Answer({ report, answer }: { report: ReportView; answer: ReportView["an
   const fastest = fastestWindow(speech);
   const flagged = flaggedWords(speech);
   const paceHigh = thresholds.pace[speech.language].wordsPerMinute.high;
+  const stretches = fastStretches(speech, paceHigh);
+  const issues = timed.map((f) => Math.min(f.atMs! / duration, 1));
+  const scale = [0, 0.25, 0.5, 0.75, 1].map((x) => timecode(x * duration));
 
   return (
     <div className="flex flex-col gap-4 border-t border-border-default pt-4">
@@ -223,11 +262,21 @@ function Answer({ report, answer }: { report: ReportView; answer: ReportView["an
         <h3 className="text-h3">{t.question(n)}</h3>
         <p className="text-body text-ink-secondary">{answer.question}</p>
       </div>
-      <TimecodeTape
-        issues={timed.map((f) => Math.min(f.atMs! / duration, 1))}
-        scale={[0, 0.25, 0.5, 0.75, 1].map((x) => timecode(x * duration))}
-      />
-      {fastest && (
+      {stretches.length > 0 ? (
+        <FastParts
+          sessionId={sessionId}
+          answerIndex={answer.answerIndex}
+          durationMs={duration}
+          stretches={stretches}
+          issues={issues}
+          scale={scale}
+          timecode={timecode}
+          copy={t.fastParts}
+        />
+      ) : (
+        <TimecodeTape issues={issues} scale={scale} />
+      )}
+      {fastest && stretches.length === 0 && (
         <div className="flex flex-col gap-1 border-l-2 border-border-strong pl-4">
           <p className="text-body-sm flex flex-wrap items-center gap-2">
             <span className="font-semibold">{t.fastest(Math.round((fastest.endMs - fastest.startMs) / 1000))}</span>
@@ -536,7 +585,7 @@ export function SessionReport({
           </p>
         </div>
         {report.answers.map((answer) => (
-          <Answer key={answer.answerIndex} report={report} answer={answer} />
+          <Answer key={answer.answerIndex} report={report} answer={answer} sessionId={sessionId} />
         ))}
       </section>
 

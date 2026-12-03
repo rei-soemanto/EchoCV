@@ -5,10 +5,12 @@ export function TimecodeTape({
   issues,
   playhead,
   scale,
+  spans = [],
 }: {
   issues: number[];
   playhead?: number;
   scale: string[];
+  spans?: { start: number; end: number }[];
 }) {
   return (
     <div className="flex w-full flex-col gap-2">
@@ -18,6 +20,13 @@ export function TimecodeTape({
             key={i}
             className={`absolute bottom-0 w-px bg-ink-primary ${i % 5 === 0 ? "h-[22px]" : "h-[14px]"}`}
             style={{ left: `${i * 2.5}%` }}
+          />
+        ))}
+        {spans.map((span, i) => (
+          <span
+            key={`span-${i}`}
+            className="absolute inset-y-0 bg-warning-fill/30"
+            style={{ left: `${span.start * 100}%`, width: `${Math.max(0.5, (span.end - span.start) * 100)}%` }}
           />
         ))}
         {issues.map((x, i) => (

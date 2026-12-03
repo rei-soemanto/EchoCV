@@ -229,14 +229,14 @@ export function hasPendingContent(report: Pick<ReportView, "answers">): boolean 
 
 export type FastestWindow = { startMs: number; endMs: number; wordsPerMinute: number; text: string };
 
-export function fastestWindow(
+export function paceWindows(
   speech: Pick<SpeechMetrics, "words" | "fillers" | "pauses" | "durationMs">,
   windowMs = speechSettings.fastestWindowSeconds * 1000,
-): FastestWindow | null {
-  if (speech.durationMs < windowMs) return null;
+): FastestWindow[] {
+  if (speech.durationMs < windowMs) return [];
   const lexical = new Set(speech.fillers.filter((f) => f.kind === "lexical").map((f) => f.startMs));
   const words = speech.words.filter((w) => !lexical.has(w.startMs));
-  let best: FastestWindow | null = null;
+  const windows: FastestWindow[] = [];
   for (const first of words) {
     const startMs = Math.min(first.startMs, speech.durationMs - windowMs);
     const endMs = startMs + windowMs;
@@ -248,11 +248,39 @@ export function fastestWindow(
     const speakingMs = windowMs - silentMs;
     if (speakingMs <= 0 || !inside.length) continue;
     const wordsPerMinute = Math.round((inside.length * 60_000) / speakingMs);
-    if (!best || wordsPerMinute > best.wordsPerMinute) {
-      best = { startMs, endMs, wordsPerMinute, text: inside.map((w) => w.text.trim()).join(" ") };
-    }
+    windows.push({ startMs, endMs, wordsPerMinute, text: inside.map((w) => w.text.trim()).join(" ") });
+  }
+  return windows;
+}
+
+export function fastestWindow(
+  speech: Pick<SpeechMetrics, "words" | "fillers" | "pauses" | "durationMs">,
+  windowMs = speechSettings.fastestWindowSeconds * 1000,
+): FastestWindow | null {
+  let best: FastestWindow | null = null;
+  for (const window of paceWindows(speech, windowMs)) {
+    if (!best || window.wordsPerMinute > best.wordsPerMinute) best = window;
   }
   return best;
+}
+
+export const MAX_FAST_STRETCHES = 5;
+
+export function fastStretches(
+  speech: Pick<SpeechMetrics, "words" | "fillers" | "pauses" | "durationMs">,
+  highWpm: number,
+  windowMs = speechSettings.fastestWindowSeconds * 1000,
+  max = MAX_FAST_STRETCHES,
+): FastestWindow[] {
+  const fast = paceWindows(speech, windowMs)
+    .filter((w) => w.wordsPerMinute > highWpm)
+    .sort((a, b) => b.wordsPerMinute - a.wordsPerMinute || a.startMs - b.startMs);
+  const picked: FastestWindow[] = [];
+  for (const window of fast) {
+    if (picked.length >= max) break;
+    if (picked.every((p) => window.endMs <= p.startMs || window.startMs >= p.endMs)) picked.push(window);
+  }
+  return picked.sort((a, b) => a.startMs - b.startMs);
 }
 
 const EMAIL_COPY = {

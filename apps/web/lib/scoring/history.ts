@@ -18,7 +18,28 @@ export type HistoryReport = {
 
 type Point = { session_id: string; at: string; score: number };
 
+export type AspectTrend = {
+  id: string;
+  label: { en: string; id: string };
+  weight: number;
+  scores: number[];
+  first: number;
+  latest: number;
+  change: number | null;
+};
+
 const round = (value: number) => Math.round(value * 10) / 10;
+
+export function aspectTrends(dimensions: Record<string, Point[]>): AspectTrend[] {
+  return rubric.dimensions
+    .filter(({ id }) => (dimensions[id] ?? []).length > 0)
+    .map(({ id, label, weight }) => {
+      const scores = dimensions[id].map((point) => point.score);
+      const first = scores[0];
+      const latest = scores[scores.length - 1];
+      return { id, label, weight, scores, first, latest, change: scores.length >= 2 ? round(latest - first) : null };
+    });
+}
 
 export function summarizeHistory(sessions: HistorySession[], reports: HistoryReport[]) {
   const reportBySession = new Map(reports.map((report) => [report.session_id, report]));
@@ -58,6 +79,7 @@ export function summarizeHistory(sessions: HistorySession[], reports: HistoryRep
         };
       }),
     trends: { overall, dimensions },
+    aspects: aspectTrends(dimensions),
     averages,
     weakest: weakest ? { id: weakest.id, label: weakest.label, score: averages[weakest.id] } : null,
     change: overall.length >= 2 ? round(overall[overall.length - 1].score - overall[0].score) : null,

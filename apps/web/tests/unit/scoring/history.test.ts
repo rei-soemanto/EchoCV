@@ -35,6 +35,22 @@ describe("summarizeHistory", () => {
     ]);
   });
 
+  it("gives each aspect's scores over time, first to latest, in rubric order (KAN-55)", () => {
+    expect(summary.aspects.map((a) => a.id)).toEqual(["eye_contact", "smile", "fillers", "content"]);
+    const eye = summary.aspects.find((a) => a.id === "eye_contact")!;
+    expect(eye).toMatchObject({ scores: [50, 70, 90], first: 50, latest: 90, change: 40 });
+    expect(summary.aspects.find((a) => a.id === "fillers")!.change).toBe(-10);
+    expect(summary.aspects.find((a) => a.id === "smile")!.weight).toBe(0);
+  });
+
+  it("has no change for an aspect scored in only one session", () => {
+    const one = summarizeHistory([session("a", 1)], [report("a", 50, { pace: 40 })]);
+    expect(one.aspects).toEqual([
+      expect.objectContaining({ id: "pace", scores: [40], first: 40, latest: 40, change: null }),
+    ]);
+    expect(summarizeHistory([], []).aspects).toEqual([]);
+  });
+
   it("gives score trends oldest first for the overall score and each dimension", () => {
     expect(summary.trends.overall.map((p) => p.score)).toEqual([60, 70, 75.5]);
     expect(summary.trends.dimensions.eye_contact.map((p) => p.session_id)).toEqual(["s1", "s2", "s3"]);
@@ -59,6 +75,7 @@ describe("summarizeHistory", () => {
     expect(summarizeHistory([], [])).toEqual({
       sessions: [],
       trends: { overall: [], dimensions: expect.objectContaining({ eye_contact: [] }) },
+      aspects: [],
       averages: {},
       weakest: null,
       change: null,

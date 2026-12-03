@@ -61,9 +61,9 @@ export async function createYoloModel(
   throw lastError;
 }
 
-export function letterboxForModel(key: YoloModelKey, width: number, height: number): Letterbox {
+export function letterboxForModel(key: YoloModelKey, width: number, height: number, size?: number): Letterbox {
   const model = visionManifest.models[key];
-  return letterboxFor(width, height, model.inputSize, model.stride);
+  return letterboxFor(width, height, size ?? model.inputSize, model.stride);
 }
 
 let pending: Promise<unknown> = Promise.resolve();

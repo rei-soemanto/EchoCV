@@ -1,0 +1,70 @@
+{
+  "frames": 200,
+  "sizes": {
+    "640": {
+      "ms_per_frame_one_thread": {
+        "pose": 55.8,
+        "objects": 45.5,
+        "behaviour": 44.6
+      },
+      "ms_all_three": 145.9,
+      "person_found_vs_640": 1.0,
+      "keypoint_error_median_box_widths": 0.0,
+      "keypoint_error_p90_box_widths": 0.0,
+      "behaviour_classes_same_as_640": 1.0,
+      "object_classes_same_as_640": 1.0
+    },
+    "480": {
+      "ms_per_frame_one_thread": {
+        "pose": 65.3,
+        "objects": 50.6,
+        "behaviour": 46.9
+      },
+      "ms_all_three": 162.8,
+      "person_found_vs_640": 1.0,
+      "keypoint_error_median_box_widths": 0.0043,
+      "keypoint_error_p90_box_widths": 0.0153,
+      "behaviour_classes_same_as_640": 0.97,
+      "object_classes_same_as_640": 1.0
+    },
+    "416": {
+      "ms_per_frame_one_thread": {
+        "pose": 27.3,
+        "objects": 21.1,
+        "behaviour": 21.8
+      },
+      "ms_all_three": 70.2,
+      "person_found_vs_640": 1.0,
+      "keypoint_error_median_box_widths": 0.0049,
+      "keypoint_error_p90_box_widths": 0.015,
+      "behaviour_classes_same_as_640": 0.965,
+      "object_classes_same_as_640": 1.0
+    },
+    "352": {
+      "ms_per_frame_one_thread": {
+        "pose": 25.1,
+        "objects": 14.6,
+        "behaviour": 14.9
+      },
+      "ms_all_three": 54.6,
+      "person_found_vs_640": 1.0,
+      "keypoint_error_median_box_widths": 0.0055,
+      "keypoint_error_p90_box_widths": 0.0175,
+      "behaviour_classes_same_as_640": 0.97,
+      "object_classes_same_as_640": 1.0
+    },
+    "320": {
+      "ms_per_frame_one_thread": {
+        "pose": 14.7,
+        "objects": 11.1,
+        "behaviour": 10.9
+      },
+      "ms_all_three": 36.7,
+      "person_found_vs_640": 1.0,
+      "keypoint_error_median_box_widths": 0.0064,
+      "keypoint_error_p90_box_widths": 0.0187,
+      "behaviour_classes_same_as_640": 0.96,
+      "object_classes_same_as_640": 1.0
+    }
+  }
+}

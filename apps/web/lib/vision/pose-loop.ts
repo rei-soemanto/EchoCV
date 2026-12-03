@@ -1,3 +1,4 @@
+import session from "@echocv/shared/session.json";
 import thresholds from "@echocv/shared/thresholds.json";
 
 import { type Canvas2D, createContext } from "./canvas";
@@ -26,6 +27,12 @@ export type PostureDetections = {
 
 export const POSE_INTERVAL_MS = 1000 / thresholds.posture.sampleFps;
 
+export const CPU_INPUT_SIZE = session.cpuFallback.inputSize;
+
+export function postureInputSize(models: Pick<PostureModels, "pose">): number | undefined {
+  return models.pose.backend === "wasm" ? CPU_INPUT_SIZE : undefined;
+}
+
 export async function detectPosture(
   video: HTMLVideoElement,
   models: PostureModels,
@@ -34,7 +41,7 @@ export async function detectPosture(
 ): Promise<PostureDetections> {
   const width = video.videoWidth;
   const height = video.videoHeight;
-  const box = letterboxForModel("pose", width, height);
+  const box = letterboxForModel("pose", width, height, postureInputSize(models));
   context.canvas.width = box.inputWidth;
   context.canvas.height = box.inputHeight;
   const input = drawLetterboxed(context, video, box, visionManifest.padValue);

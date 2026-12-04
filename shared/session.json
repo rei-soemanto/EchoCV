@@ -1,5 +1,5 @@
 {
-  "version": "0.4.0",
+  "version": "0.5.0",
   "questionsPerSession": 3,
   "quickStartQuestions": 1,
   "prepSeconds": 15,
@@ -22,5 +22,8 @@
     "windowSeconds": 3,
     "percentile": 0.2,
     "loudLevel": 0.08
+  },
+  "cpuFallback": {
+    "inputSize": 320
   }
 }

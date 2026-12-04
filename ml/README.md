@@ -84,6 +84,16 @@ sent through the speech service:
 uv run python -m regional.build_words          # -> shared/regional-words.json, artifacts/regional/words.json
 cd ../services/speech && uv run uvicorn app.main:app &   # the calibration calls /analyze on :8000
 cd ../../ml && uv run python -m clarity.calibrate         # -> artifacts/clarity/clarity.json (cache in data/clarity/)
+## CPU fallback input size
+
+Speed and accuracy of the browser YOLO models at smaller input sizes on the in-house frames, one CPU
+thread like ONNX Runtime Web's CPU fallback; the chosen size is `cpuFallback.inputSize` in
+`shared/session.json`:
+
+```bash
+uv run python -m yolo.low_end_check            # -> artifacts/yolo/low_end_check.json
+```
+
 ## Calibration environment checks
 
 Busy background and glasses glare cut-offs for the device check, measured on the in-house frames

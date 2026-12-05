@@ -39,8 +39,13 @@ describe("English copy", () => {
 
   it("translates every plan", () => {
     const english = localizePlans(PLANS, "en");
-    expect(english.map((plan) => plan.name)).toEqual(["Free", "Sprint Pass", "Premium", "Yearly"]);
-    expect(english.find((plan) => plan.id === "premium")?.period).toBe("per month");
+    expect(english.map((plan) => plan.name)).toEqual(["Free", "Flash Pass", "Live Monthly", "Pro Monthly", "Pro Yearly"]);
+    expect(english.find((plan) => plan.id === "pro")?.period).toBe("per month");
+    expect(english.find((plan) => plan.id === "flash")?.features).toEqual([
+      "5 Live and 1 Upload session",
+      "Lasts 24 hours from payment",
+      "Never renews automatically",
+    ]);
     expect(localizePlans(PLANS, "id")[0].name).toBe("Gratis");
   });
 });

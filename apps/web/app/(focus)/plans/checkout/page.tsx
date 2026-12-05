@@ -4,6 +4,7 @@ import {
   initialCheckoutStage,
   isPaidPlanId,
   mergeServerPlans,
+  PLAN_COLUMNS,
   PLANS,
   type ActivePlan,
   type PaidPlanId,
@@ -26,7 +27,7 @@ function firstParam(value: string | string[] | undefined): string | undefined {
 
 function planIdFromOrderId(orderId: string | undefined): PaidPlanId | null {
   if (!orderId) return null;
-  const match = /^echocv-(sprint|premium|yearly)-/.exec(orderId);
+  const match = /^echocv-(flash|live|pro|pro_yearly)-/.exec(orderId);
   return match && isPaidPlanId(match[1]) ? match[1] : null;
 }
 
@@ -49,9 +50,9 @@ export default async function CheckoutPage({
   const [{ data: planRows }, { data: auth }] = await Promise.all([
     supabase
       .from("plans")
-      .select("id, name, price_idr, duration_days")
+      .select(PLAN_COLUMNS)
       .eq("active", true)
-      .order("price_idr", { ascending: true }),
+      .order("tier", { ascending: true }),
     supabase.auth.getUser(),
   ]);
 

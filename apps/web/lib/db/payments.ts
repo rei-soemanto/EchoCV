@@ -1,5 +1,7 @@
 import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
 
+import billing from "@echocv/shared/billing.json";
+
 export type PaidPlan = { id: string; name: string; price_idr: number; duration_days: number };
 
 export type MidtransNotification = {
@@ -36,7 +38,7 @@ export function newOrderId(planId: string): string {
 export function parsePlanRequest(body: unknown): string | null {
   if (typeof body !== "object" || body === null || Array.isArray(body)) return null;
   const planId = (body as Record<string, unknown>).plan_id;
-  return typeof planId === "string" && /^[a-z]{1,32}$/.test(planId) ? planId : null;
+  return typeof planId === "string" && /^[a-z][a-z_]{0,31}$/.test(planId) ? planId : null;
 }
 
 export function parseNotification(body: unknown): MidtransNotification | null {
@@ -78,6 +80,7 @@ export function snapRequestBody(orderId: string, plan: PaidPlan, email: string |
     transaction_details: { order_id: orderId, gross_amount: plan.price_idr },
     item_details: [{ id: plan.id, price: plan.price_idr, quantity: 1, name: plan.name }],
     ...(email ? { customer_details: { email } } : {}),
+    ...(billing.plansWithoutVirtualAccount.includes(plan.id) ? { enabled_payments: billing.paymentsWithoutVirtualAccount } : {}),
   };
 }
 

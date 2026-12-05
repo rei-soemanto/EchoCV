@@ -21,6 +21,12 @@ export async function POST(request: Request) {
     .insert({ job_field, role, level, language, question_set, mode, user_id: auth.user.id })
     .select("id, job_field, role, level, language, question_set, mode, status, created_at")
     .single();
+  if (sessionError?.message === "session_limit_reached") {
+    return Response.json(
+      { error: "You have used every session of this mode in your plan for now.", code: "limit_reached", mode },
+      { status: 403 },
+    );
+  }
   if (sessionError || !session) {
     return Response.json({ error: "Could not create the session." }, { status: 500 });
   }
@@ -34,7 +40,8 @@ export async function POST(request: Request) {
     })),
   );
   if (questionsError) {
-    await supabase.from("practice_sessions").delete().eq("id", session.id);
+    const { data: discarded } = await supabase.rpc("discard_new_session", { p_session_id: session.id });
+    if (!discarded) await supabase.from("practice_sessions").delete().eq("id", session.id);
     return Response.json({ error: "Could not create the session." }, { status: 500 });
   }
 

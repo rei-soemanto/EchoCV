@@ -15,6 +15,7 @@ import {
   isPaidPlanId,
   mergeServerPlans,
   normalizeActivePlan,
+  planName,
   PLANS,
   snapScriptUrl,
   type ActivePlan,
@@ -41,65 +42,67 @@ describe("formatting and plan lookup helpers", () => {
   });
 
   it("formats duration period and length", () => {
-    expect(formatDurationPeriod(7)).toBe("untuk 7 hari");
+    expect(formatDurationPeriod(1)).toBe("untuk 24 jam");
+    expect(formatDurationPeriod(1, "en")).toBe("for 24 hours");
     expect(formatDurationPeriod(30)).toBe("per bulan");
     expect(formatDurationPeriod(365)).toBe("per tahun");
     expect(formatDurationPeriod(14)).toBe("untuk 14 hari");
 
-    expect(formatDurationLength(7)).toBe("7 hari");
+    expect(formatDurationLength(1)).toBe("24 jam");
     expect(formatDurationLength(30)).toBe("30 hari");
-    expect(formatDurationLength(365)).toBe("365 hari");
-    expect(formatDurationLength(14)).toBe("14 hari");
+    expect(formatDurationLength(365, "en")).toBe("365 days");
   });
 
   it("identifies paid plan ids and finds plans", () => {
-    expect(isPaidPlanId("sprint")).toBe(true);
-    expect(isPaidPlanId("premium")).toBe(true);
-    expect(isPaidPlanId("yearly")).toBe(true);
-    expect(isPaidPlanId("free")).toBe(false);
-    expect(isPaidPlanId("enterprise")).toBe(false);
-    expect(isPaidPlanId(null)).toBe(false);
-    expect(isPaidPlanId(undefined)).toBe(false);
+    for (const id of ["flash", "live", "pro", "pro_yearly"]) expect(isPaidPlanId(id)).toBe(true);
+    for (const id of ["sprint", "premium", "yearly", "free", "enterprise", null, undefined]) expect(isPaidPlanId(id)).toBe(false);
 
-    expect(findPlan(PLANS, "premium")?.name).toBe("Premium");
+    expect(findPlan(PLANS, "pro")?.name).toBe("Pro Bulanan");
     expect(findPlan(PLANS, "free")?.name).toBe("Gratis");
     expect(findPlan(PLANS, "unknown")).toBeNull();
     expect(findPlan(PLANS, null)).toBeNull();
+    expect(planName(PLANS, "premium")).toBe("Premium");
+    expect(planName(PLANS, "yearly", "en")).toBe("Yearly");
   });
 
-  it("merges server plans while keeping free first and server order", () => {
+  it("lists the five plans with their session limits, cheapest tier first", () => {
+    expect(PLANS.map((plan) => [plan.id, plan.price, plan.liveSessions, plan.uploadSessions])).toEqual([
+      ["free", "Rp 0", 3, 0],
+      ["flash", "Rp 9.900", 5, 1],
+      ["live", "Rp 19.900", 15, 0],
+      ["pro", "Rp 39.900", 20, 5],
+      ["pro_yearly", "Rp 449.000", 20, 5],
+    ]);
+    expect(findPlan(PLANS, "free")?.features).toEqual(["3 sesi Live per bulan", "Mode Unggah tidak termasuk", "Kuota kembali setiap tanggal 1"]);
+    expect(findPlan(PLANS, "flash")?.features[0]).toBe("5 sesi Live dan 1 sesi Unggah");
+    expect(findPlan(PLANS, "pro_yearly")?.features).toContain("Hemat Rp 29.800 dibanding 12 bulan Pro Bulanan");
+    expect(PLANS.filter((plan) => plan.featured).map((plan) => plan.id)).toEqual(["pro"]);
+  });
+
+  it("merges server plans with their limits, sorted by tier", () => {
     const merged = mergeServerPlans([
-      { id: "yearly", name: "Tahunan Promo", price_idr: 250000, duration_days: 365 },
+      { id: "pro_yearly", name: "Pro Tahunan Promo", price_idr: 399000, duration_days: 365, tier: 4, live_sessions: 25, upload_sessions: 6 },
       { id: "unknown", name: "Unknown", price_idr: 999999, duration_days: 10 },
-      { id: "sprint", name: "Sprint Baru", price_idr: 19000, duration_days: 7 },
+      { id: "flash", name: "Flash Baru", price_idr: 9500, duration_days: 1, tier: 1, live_sessions: 5, upload_sessions: 1 },
     ]);
 
-    expect(merged.map((plan) => plan.id)).toEqual(["free", "yearly", "sprint"]);
+    expect(merged.map((plan) => plan.id)).toEqual(["free", "flash", "pro_yearly"]);
     expect(merged[0]).toEqual(PLANS[0]);
-    expect(merged[1]).toMatchObject({
-      id: "yearly",
-      name: "Tahunan Promo",
-      price: "Rp 250.000",
+    expect(merged[2]).toMatchObject({
+      name: "Pro Tahunan Promo",
+      price: "Rp 399.000",
       period: "per tahun",
       durationDays: 365,
-      cta: "Pilih Tahunan",
-      features: PLANS[3].features,
+      liveSessions: 25,
+      cta: "Pilih Pro Tahunan",
+      features: ["25 sesi Live dan 6 sesi Unggah setiap 30 hari", "Berlaku 365 hari", "Tidak diperpanjang otomatis"],
     });
-    expect(merged[2]).toMatchObject({
-      id: "sprint",
-      name: "Sprint Baru",
-      price: "Rp 19.000",
-      period: "untuk 7 hari",
-      durationDays: 7,
-      cta: "Beli Sprint Pass",
-    });
+    expect(merged[1]).toMatchObject({ name: "Flash Baru", price: "Rp 9.500", period: "untuk 24 jam" });
   });
 
   it("falls back to PLANS when no valid paid server plans match", () => {
     expect(mergeServerPlans([])).toBe(PLANS);
-    expect(
-      mergeServerPlans([{ id: "free", name: "Free", price_idr: 0, duration_days: 30 }]),
-    ).toBe(PLANS);
+    expect(mergeServerPlans([{ id: "free", name: "Free", price_idr: 0, duration_days: 30 }])).toBe(PLANS);
   });
 
   it("formats Indonesian long dates and rejects invalid dates", () => {
@@ -108,6 +111,7 @@ describe("formatting and plan lookup helpers", () => {
       day: "numeric",
       month: "long",
       year: "numeric",
+      timeZone: "Asia/Jakarta",
     }).format(new Date(iso));
 
     expect(formatPlanDate(iso)).toBe(expected);
@@ -125,13 +129,15 @@ describe("formatting and plan lookup helpers", () => {
     });
     expect(
       normalizeActivePlan({
-        plan_id: "premium",
+        plan_id: "pro",
         starts_at: "2026-11-20T00:00:00Z",
         ends_at: "2026-12-20T00:00:00Z",
-        phase: "grace",
-        queued: [{ plan_id: "yearly", starts_at: "2026-12-20T00:00:00Z", ends_at: "2027-12-20T00:00:00Z" }, { plan_id: "x" }],
+        tier: 3,
+        queued: [{ plan_id: "pro_yearly", starts_at: "2026-12-20T00:00:00Z", ends_at: "2027-12-20T00:00:00Z" }, { plan_id: "x" }],
+        usage: { plan_id: "pro", window_start: "a", window_end: "b", live: { used: 2, limit: 20 }, upload: { used: 1, limit: 5 } },
       }),
-    ).toMatchObject({ plan_id: "premium", phase: "grace", queued: [{ plan_id: "yearly" }] });
+    ).toMatchObject({ plan_id: "pro", tier: 3, queued: [{ plan_id: "pro_yearly" }], usage: { live: { used: 2, limit: 20 } } });
+    expect(normalizeActivePlan({ plan_id: "pro", usage: { live: { used: -1, limit: 3 } } }).usage).toBeUndefined();
   });
 });
 
@@ -153,33 +159,33 @@ describe("Midtrans and checkout helpers", () => {
 
   it("detects subscription activation across free and renewal baselines", () => {
     const freeBaseline: ActivePlan = { plan_id: "free", starts_at: null, ends_at: null };
-    const sprintActive: ActivePlan = {
-      plan_id: "sprint",
+    const flashActive: ActivePlan = {
+      plan_id: "flash",
       starts_at: "2026-11-28T00:00:00Z",
       ends_at: "2026-12-05T00:00:00Z",
     };
 
-    expect(hasSubscriptionActivated(freeBaseline, freeBaseline, "sprint")).toBe(false);
+    expect(hasSubscriptionActivated(freeBaseline, freeBaseline, "flash")).toBe(false);
     expect(
-      hasSubscriptionActivated({ plan_id: "sprint", starts_at: null, ends_at: null }, freeBaseline, "sprint"),
+      hasSubscriptionActivated({ plan_id: "flash", starts_at: null, ends_at: null }, freeBaseline, "flash"),
     ).toBe(false);
-    expect(hasSubscriptionActivated(sprintActive, freeBaseline, "sprint")).toBe(true);
-    expect(hasSubscriptionActivated(sprintActive, freeBaseline, "premium")).toBe(false);
+    expect(hasSubscriptionActivated(flashActive, freeBaseline, "flash")).toBe(true);
+    expect(hasSubscriptionActivated(flashActive, freeBaseline, "pro")).toBe(false);
 
-    expect(hasSubscriptionActivated(sprintActive, sprintActive, "sprint")).toBe(false);
+    expect(hasSubscriptionActivated(flashActive, flashActive, "flash")).toBe(false);
     expect(
       hasSubscriptionActivated(
-        { ...sprintActive, ends_at: "2026-12-12T00:00:00Z" },
-        sprintActive,
-        "sprint",
+        { ...flashActive, ends_at: "2026-12-12T00:00:00Z" },
+        flashActive,
+        "flash",
       ),
     ).toBe(true);
 
     expect(
       hasSubscriptionActivated(
-        { plan_id: "premium", starts_at: null, ends_at: "2026-12-28T00:00:00Z" },
-        { plan_id: "sprint", starts_at: null, ends_at: null },
-        "premium",
+        { plan_id: "pro", starts_at: null, ends_at: "2026-12-28T00:00:00Z" },
+        { plan_id: "flash", starts_at: null, ends_at: null },
+        "pro",
       ),
     ).toBe(true);
   });
@@ -206,12 +212,12 @@ describe("plans and checkout fetch clients", () => {
   it("fetches server plans and falls back on errors", async () => {
     const okFetch = fakeFetch(
       reply(200, {
-        plans: [{ id: "premium", name: "Premium Live", price_idr: 35000, duration_days: 30 }],
+        plans: [{ id: "pro", name: "Premium Live", price_idr: 35000, duration_days: 30 }],
       }),
     );
     const loaded = await fetchPlans(okFetch);
     expect(okFetch).toHaveBeenCalledWith("/api/plans");
-    expect(loaded.map((plan) => plan.id)).toEqual(["free", "premium"]);
+    expect(loaded.map((plan) => plan.id)).toEqual(["free", "pro"]);
     expect(loaded[1]).toMatchObject({ name: "Premium Live", price: "Rp 35.000" });
 
     expect(await fetchPlans(fakeFetch(reply(500, { error: "fail" })))).toBe(PLANS);
@@ -223,7 +229,7 @@ describe("plans and checkout fetch clients", () => {
   it("fetches current plan with no-store and normalizes responses", async () => {
     const okFetch = fakeFetch(
       reply(200, {
-        plan_id: "sprint",
+        plan_id: "flash",
         starts_at: "2026-11-28T00:00:00Z",
         ends_at: "2026-12-05T00:00:00Z",
       }),
@@ -231,7 +237,7 @@ describe("plans and checkout fetch clients", () => {
     expect(await fetchCurrentPlan(okFetch)).toMatchObject({
       ok: true,
       plan: {
-        plan_id: "sprint",
+        plan_id: "flash",
         starts_at: "2026-11-28T00:00:00Z",
         ends_at: "2026-12-05T00:00:00Z",
       },
@@ -264,16 +270,16 @@ describe("plans and checkout fetch clients", () => {
   it("creates checkout with plan_id only and handles all error statuses", async () => {
     const okFetch = fakeFetch(
       reply(201, {
-        order_id: "echocv-premium-123",
+        order_id: "echocv-pro-123",
         token: "snap-token-123",
         redirect_url: "https://app.sandbox.midtrans.com/snap/v4/redirection/abc",
       }),
     );
-    const result = await createCheckout("premium", okFetch);
+    const result = await createCheckout("pro", okFetch);
     expect(result).toEqual({
       ok: true,
       order: {
-        order_id: "echocv-premium-123",
+        order_id: "echocv-pro-123",
         token: "snap-token-123",
         redirect_url: "https://app.sandbox.midtrans.com/snap/v4/redirection/abc",
       },
@@ -281,10 +287,10 @@ describe("plans and checkout fetch clients", () => {
     expect(okFetch.mock.calls[0][0]).toBe("/api/checkout");
     const init = okFetch.mock.calls[0][1] as RequestInit;
     expect(init.method).toBe("POST");
-    expect(JSON.parse(String(init.body))).toEqual({ plan_id: "premium" });
+    expect(JSON.parse(String(init.body))).toEqual({ plan_id: "pro" });
 
     expect(
-      await createCheckout("sprint", fakeFetch(reply(201, { order_id: "o1" }))),
+      await createCheckout("flash", fakeFetch(reply(201, { order_id: "o1" }))),
     ).toEqual({
       ok: false,
       status: 201,
@@ -300,14 +306,18 @@ describe("plans and checkout fetch clients", () => {
       [500, "Pembayaran belum bisa dimulai. Coba lagi sebentar lagi."],
     ];
     for (const [status, message] of errorCases) {
-      expect(await createCheckout("sprint", fakeFetch(reply(status, { error: "err" })))).toEqual({
+      expect(await createCheckout("flash", fakeFetch(reply(status, { error: "err" })))).toEqual({
         ok: false,
         status,
         message,
       });
     }
 
-    expect(await createCheckout("yearly", fakeFetch(new TypeError("offline")))).toEqual({
+    expect(
+      await createCheckout("flash", fakeFetch(reply(409, { code: "flash_locked", until: "2026-12-31T00:00:00Z" }))),
+    ).toMatchObject({ ok: false, status: 409, message: expect.stringContaining("Flash Pass bisa dibeli setelah") });
+
+    expect(await createCheckout("pro_yearly", fakeFetch(new TypeError("offline")))).toEqual({
       ok: false,
       message: "Koneksi terputus. Periksa internet Anda, lalu coba lagi.",
     });

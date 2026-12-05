@@ -1,6 +1,23 @@
 {
-  "version": "0.2.0",
-  "note": "Grace days live per plan in the plans table (grace_days), because the database applies them when a payment completes.",
+  "version": "0.3.0",
+  "note": "Plan prices, lengths, tiers and session limits live in the plans table, because the database counts usage and activates payments.",
   "pendingPaymentExpiresHours": 24,
-  "reusePendingOrderHours": 23
+  "reusePendingOrderHours": 23,
+  "plansWithoutVirtualAccount": ["flash"],
+  "paymentsWithoutVirtualAccount": [
+    "other_qris",
+    "gopay",
+    "shopeepay",
+    "credit_card",
+    "cimb_clicks",
+    "bca_klikbca",
+    "bca_klikpay",
+    "bri_epay",
+    "danamon_online",
+    "uob_ezpay",
+    "indomaret",
+    "alfamart",
+    "akulaku",
+    "kredivo"
+  ]
 }

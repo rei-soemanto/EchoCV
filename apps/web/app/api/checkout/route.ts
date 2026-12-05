@@ -2,7 +2,7 @@ import billing from "@echocv/shared/billing.json";
 
 import { basicAuth, midtransServerKey, newOrderId, parsePlanRequest, snapRequestBody, snapUrl, type PaidPlan } from "@/lib/db/payments";
 import { loadActivePlan } from "@/lib/db/plan-state";
-import { sprintLocked } from "@/lib/plans";
+import { flashLocked } from "@/lib/plans";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -10,7 +10,7 @@ const SNAP_TIMEOUT_MS = 15_000;
 
 export async function POST(request: Request) {
   const planId = parsePlanRequest(await request.json().catch(() => null));
-  if (!planId) return Response.json({ error: "Send { \"plan_id\": \"sprint\" | \"premium\" | \"yearly\" }." }, { status: 400 });
+  if (!planId) return Response.json({ error: "Send { \"plan_id\": \"flash\" | \"live\" | \"pro\" | \"pro_yearly\" }." }, { status: 400 });
 
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getUser();
@@ -27,17 +27,17 @@ export async function POST(request: Request) {
 
   const { data: plan } = await supabase
     .from("plans")
-    .select("id, name, price_idr, duration_days, grace_days")
+    .select("id, name, price_idr, duration_days")
     .eq("id", planId)
     .eq("active", true)
     .maybeSingle();
-  if (!plan) return Response.json({ error: "That plan does not exist." }, { status: 404 });
+  if (!plan || Number(plan.price_idr) <= 0) return Response.json({ error: "That plan does not exist." }, { status: 404 });
 
-  if (Number(plan.grace_days) === 0) {
+  if (plan.id === "flash") {
     const active = await loadActivePlan(supabase, auth.user.id);
-    if (sprintLocked(active)) {
+    if (flashLocked(active)) {
       return Response.json(
-        { error: "This plan is available once the current plan reaches its due date.", code: "downgrade_locked", until: active.sprint_locked_until },
+        { error: "Flash Pass is available once the running Live or Pro plan has ended.", code: "flash_locked", until: active.flash_locked_until },
         { status: 409 },
       );
     }
@@ -89,5 +89,4 @@ export async function POST(request: Request) {
     .eq("id", orderId);
 
   return Response.json({ order_id: orderId, token: body.token, redirect_url: body.redirect_url }, { status: 201 });
-
 }

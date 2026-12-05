@@ -1,5 +1,6 @@
 "use client";
 
+import billing from "@echocv/shared/billing.json";
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
@@ -14,16 +15,19 @@ import {
   createCheckout,
   fetchCurrentPlan,
   findPlan,
+  flashLocked,
   formatDurationLength,
   formatPlanDate,
+  formatPlanTime,
   hasSubscriptionActivated,
   isMidtransUrl,
   isPaidPlanId,
   localizePlans,
   normalizeActivePlan,
+  planName,
   planStatus,
+  purchaseTiming,
   snapScriptUrl,
-  sprintLocked,
   type ActivePlan,
   type CheckoutOrder,
   type CheckoutStage,
@@ -55,13 +59,14 @@ const COPY = defineCopy({
     accountFallback: "Akun EchoCV",
     method: "Metode pembayaran",
     methodValue: "Midtrans (QRIS, virtual account, e-wallet, kartu)",
+    methodNoVa: "Midtrans (QRIS, e-wallet, kartu). Virtual account tidak tersedia untuk paket ini.",
     startsQueued: (current: string, start: string, end: string) =>
       `Paket ${current} Anda masih berjalan. Paket baru dimulai setelah itu, pada ${start}, dan berakhir ${end}.`,
-    startsGrace: (start: string, end: string) =>
-      `Paket Anda sedang dalam masa tenggang. Masa aktif baru dihitung dari tanggal paket berakhir, ${start}, sampai ${end}.`,
-    startsToday: (length: string) => `Paket dimulai hari ini setelah pembayaran terkonfirmasi dan berlaku ${length}.`,
-    lockedTitle: "Sprint Pass belum bisa dibeli",
-    lockedText: (date: string) => `Sprint Pass tersedia setelah paket Premium atau Tahunan Anda berakhir pada ${date}.`,
+    startsUpgrade: (current: string, end: string) =>
+      `Paket baru langsung aktif setelah pembayaran terkonfirmasi, dengan kuota sesi baru, sampai ${end}. Sisa paket ${current} Anda berhenti saat itu dan tidak dikembalikan.`,
+    startsToday: (length: string) => `Paket dimulai setelah pembayaran terkonfirmasi dan berlaku ${length}.`,
+    lockedTitle: "Flash Pass belum bisa dibeli",
+    lockedText: (date: string) => `Flash Pass tersedia setelah paket Live atau Pro Anda berakhir pada ${date}.`,
     closed: "Jendela pembayaran ditutup sebelum selesai. Anda dapat membukanya kembali atau menyelesaikan lewat tautan Midtrans.",
     reopen: "Buka lagi jendela pembayaran",
     openMidtrans: "Buka halaman pembayaran Midtrans",
@@ -118,13 +123,14 @@ const COPY = defineCopy({
     accountFallback: "EchoCV account",
     method: "Payment method",
     methodValue: "Midtrans (QRIS, virtual account, e-wallet, card)",
+    methodNoVa: "Midtrans (QRIS, e-wallet, card). Virtual accounts are not available for this plan.",
     startsQueued: (current: string, start: string, end: string) =>
       `Your ${current} plan is still running. The new plan starts after it, on ${start}, and ends on ${end}.`,
-    startsGrace: (start: string, end: string) =>
-      `Your plan is in its grace period. The new time counts from the day the plan ended, ${start}, until ${end}.`,
-    startsToday: (length: string) => `The plan starts today once the payment is confirmed and lasts ${length}.`,
-    lockedTitle: "Sprint Pass can't be bought yet",
-    lockedText: (date: string) => `Sprint Pass is available once your Premium or Yearly plan ends on ${date}.`,
+    startsUpgrade: (current: string, end: string) =>
+      `The new plan starts as soon as the payment is confirmed, with a fresh session quota, until ${end}. The rest of your ${current} plan stops then and is not refunded.`,
+    startsToday: (length: string) => `The plan starts once the payment is confirmed and lasts ${length}.`,
+    lockedTitle: "The Flash Pass can't be bought yet",
+    lockedText: (date: string) => `The Flash Pass is available once your Live or Pro plan ends on ${date}.`,
     closed: "The payment window was closed before it finished. You can open it again or finish through the Midtrans link.",
     reopen: "Open the payment window again",
     openMidtrans: "Open the Midtrans payment page",
@@ -524,18 +530,18 @@ export function CheckoutFlow({
     setStage("review");
   }
 
-  const activeName = findPlan(localPlans, activePlan.plan_id)?.name ?? activePlan.plan_id;
+  const activeName = planName(localPlans, activePlan.plan_id, locale);
   const status = planStatus(activePlan);
-  const locked = paidPlanId === "sprint" && sprintLocked(activePlan);
-  const day = (value: string | number) => formatPlanDate(new Date(value).toISOString(), locale) ?? "";
-  const days = selectedPlan?.durationDays ?? 0;
-  const addDays = (value: string | number) => new Date(value).getTime() + days * 86_400_000;
+  const locked = paidPlanId === "flash" && flashLocked(activePlan);
+  const day = (value: string) => `${formatPlanTime(value, locale) ?? ""} WIB`;
+  const timing = selectedPlan ? purchaseTiming(activePlan, selectedPlan) : null;
   const startsText =
-    status.phase === "active" && status.chainEndsAt
-      ? t.startsQueued(activeName, day(status.chainEndsAt), day(addDays(status.chainEndsAt)))
-      : status.phase === "grace" && status.chainEndsAt && paidPlanId !== "sprint"
-        ? t.startsGrace(day(status.chainEndsAt), day(addDays(status.chainEndsAt)))
-        : t.startsToday(formatDurationLength(days, locale));
+    timing?.kind === "queued"
+      ? t.startsQueued(activeName, day(timing.startsAt), day(timing.endsAt))
+      : timing?.kind === "upgrade"
+        ? t.startsUpgrade(activeName, day(timing.endsAt))
+        : t.startsToday(formatDurationLength(selectedPlan?.durationDays ?? 0, locale));
+  const withoutVa = paidPlanId !== null && billing.plansWithoutVirtualAccount.includes(paidPlanId);
   const verifiedRedirectUrl = order && isMidtransUrl(order.redirect_url) ? order.redirect_url : null;
 
   return (
@@ -594,14 +600,14 @@ export function CheckoutFlow({
               </div>
               <div className="flex flex-col gap-1 border-b border-border-default py-4 sm:flex-row sm:items-baseline sm:justify-between">
                 <dt className="text-label text-ink-secondary">{t.method}</dt>
-                <dd className="text-body text-ink-primary">{t.methodValue}</dd>
+                <dd className="text-body text-ink-primary">{withoutVa ? t.methodNoVa : t.methodValue}</dd>
               </div>
             </dl>
 
             {locked ? (
               <div role="alert" className="text-body-sm flex flex-col gap-1 bg-danger-bg px-4 py-3">
                 <span className="font-semibold">{t.lockedTitle}</span>
-                <span>{t.lockedText(formatPlanDate(activePlan.sprint_locked_until ?? null, locale) ?? "")}</span>
+                <span>{t.lockedText(formatPlanDate(activePlan.flash_locked_until ?? null, locale) ?? "")}</span>
               </div>
             ) : (
               <p className="text-body-sm border-l-2 border-surface-accent bg-surface-accent-subtle px-4 py-3 text-ink-primary">

@@ -1,3 +1,5 @@
+import authConfig from "@echocv/shared/auth.json";
+
 import { ageOn, MINIMUM_AGE } from "@/lib/age";
 import { defineCopy, type Locale } from "@/lib/i18n/locale";
 
@@ -8,6 +10,7 @@ const COPY = defineCopy({
     tooMany: "Terlalu banyak permintaan. Tunggu beberapa menit, lalu coba lagi.",
     noGoogle: "Masuk dengan Google belum tersedia. Gunakan email dulu.",
     badPassword: "Kata sandi harus 8 sampai 128 karakter.",
+    mismatch: "Kedua kata sandi belum sama.",
     wrongCredentials: "Email atau kata sandi salah. Belum punya kata sandi? Buat atau atur ulang di bawah.",
     notSetUp: "Pengiriman kode lewat email belum disiapkan di server ini.",
     sendFailed: "Kode belum bisa dikirim. Coba lagi sebentar lagi.",
@@ -30,6 +33,7 @@ const COPY = defineCopy({
     tooMany: "Too many requests. Wait a few minutes, then try again.",
     noGoogle: "Signing in with Google is not available yet. Use your email for now.",
     badPassword: "The password needs 8 to 128 characters.",
+    mismatch: "The two passwords do not match.",
     wrongCredentials: "Wrong email or password. No password yet? Create or reset it below.",
     notSetUp: "Emailing codes is not set up on this server yet.",
     sendFailed: "The code could not be sent. Try again in a moment.",
@@ -94,6 +98,12 @@ export function signIn(
   locale: Locale = "id",
 ) {
   return postAuth("sign-in", { ...by, remember, locale, next: afterSignIn(next) }, fetcher, locale);
+}
+
+export function newPasswordError(password: string, again: string, locale: Locale = "id"): string | null {
+  const t = COPY[locale];
+  if (password.length < authConfig.passwordMinLength || password.length > authConfig.passwordMaxLength) return t.badPassword;
+  return password === again ? null : t.mismatch;
 }
 
 export function verifyCode(code: string, fetcher: typeof fetch = fetch, locale: Locale = "id") {

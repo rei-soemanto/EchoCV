@@ -1,7 +1,13 @@
+import { cookies } from "next/headers";
+
+import { storedPasswordHash } from "@/lib/db/sign-in";
+import { signInSetup } from "@/lib/db/sign-in-request";
 import { getLocale } from "@/lib/i18n/server";
 import { createClient } from "@/lib/supabase/server";
+import { REMEMBER_COOKIE } from "@/lib/supabase/session-cookie";
 
 import { LanguageSetting } from "./language-setting";
+import { PasswordSetting } from "./password-setting";
 import { PrivacySettings } from "./privacy-settings";
 
 const COPY = {
@@ -57,9 +63,18 @@ export async function generateMetadata() {
   return { title: `${COPY[await getLocale()].title} · EchoCV` };
 }
 
-export default async function PrivacyPage() {
+async function passwordEmail(email: string | undefined): Promise<string | null> {
+  const admin = signInSetup();
+  const address = email?.trim().toLowerCase();
+  if (!admin || !address) return null;
+  const stored = await storedPasswordHash(admin, address).catch(() => undefined);
+  return stored ? address : null;
+}
+
+export default async function PrivacyPage({ searchParams }: { searchParams: Promise<{ password?: string | string[] }> }) {
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getUser();
+  const [email, jar, params] = await Promise.all([passwordEmail(auth.user?.email), cookies(), searchParams]);
   const { data: consents, error } = await supabase
     .from("consents")
     .select("model_training, hr_rater_sharing")
@@ -76,6 +91,13 @@ export default async function PrivacyPage() {
           <p className="text-body text-ink-secondary">{t.lead}</p>
         </header>
         <LanguageSetting />
+        {email && (
+          <PasswordSetting
+            email={email}
+            remember={jar.get(REMEMBER_COOKIE)?.value === "1"}
+            changed={params.password === "changed"}
+          />
+        )}
         <PrivacySettings
           initial={{ model_training: Boolean(consents?.model_training), hr_rater_sharing: Boolean(consents?.hr_rater_sharing) }}
         />

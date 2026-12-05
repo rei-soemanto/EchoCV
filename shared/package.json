@@ -8,6 +8,7 @@
     "./rubric.json": "./rubric.json",
     "./labels.json": "./labels.json",
     "./speech.json": "./speech.json",
+    "./auth.json": "./auth.json",
     "./session.json": "./session.json",
     "./billing.json": "./billing.json",
     "./thresholds.json": "./thresholds.json",

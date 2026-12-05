@@ -2,6 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { SIGN_IN_PATH, SIGN_UP_PATH } from "@/lib/auth";
 import { supabasePublishableKey, supabaseUrl } from "./env";
+import { REMEMBER_COOKIE, sessionCookieOptions } from "./session-cookie";
 
 export const PROTECTED_PATHS = [
   "/dashboard",
@@ -20,7 +21,7 @@ export function isProtected(pathname: string): boolean {
 }
 
 export function safeNextPath(next: string | null): string {
-  return next && next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/\\") ? next : "/dashboard";
+  return next && /^\/(?![/\\])[^\u0000-\u001f]*$/.test(next) ? next : "/dashboard";
 }
 
 export async function updateSession(request: NextRequest) {
@@ -34,7 +35,10 @@ export async function updateSession(request: NextRequest) {
       setAll(cookiesToSet) {
         for (const { name, value } of cookiesToSet) request.cookies.set(name, value);
         response = NextResponse.next({ request });
-        for (const { name, value, options } of cookiesToSet) response.cookies.set(name, value, options);
+        const remember = request.cookies.get(REMEMBER_COOKIE)?.value;
+        for (const { name, value, options } of cookiesToSet) {
+          response.cookies.set(name, value, sessionCookieOptions(options, remember));
+        }
       },
     },
   });

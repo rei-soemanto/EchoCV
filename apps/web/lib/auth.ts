@@ -7,7 +7,14 @@ const COPY = defineCopy({
     badEmail: "Tulis alamat email yang benar, misalnya nama@email.com.",
     tooMany: "Terlalu banyak permintaan. Tunggu beberapa menit, lalu coba lagi.",
     noGoogle: "Masuk dengan Google belum tersedia. Gunakan email dulu.",
-    linkFailed: "Tautan masuk belum bisa dikirim. Coba lagi sebentar lagi.",
+    badPassword: "Kata sandi harus 8 sampai 128 karakter.",
+    wrongCredentials: "Email atau kata sandi salah. Belum punya kata sandi? Buat atau atur ulang di bawah.",
+    notSetUp: "Pengiriman kode lewat email belum disiapkan di server ini.",
+    sendFailed: "Kode belum bisa dikirim. Coba lagi sebentar lagi.",
+    wrongCode: "Kode itu salah. Periksa email Anda, lalu coba lagi.",
+    badCode: "Tulis 6 angka dari email Anda.",
+    codeExpired: "Kode sudah tidak berlaku. Mulai lagi untuk meminta kode baru.",
+    signInFailed: "Masuk belum berhasil. Coba lagi sebentar lagi.",
     badDate: "Isi tanggal lahir yang benar.",
     underAge: (age: number) =>
       `EchoCV hanya untuk pengguna berusia ${age} tahun atau lebih. Di bawah ${age} tahun, gunakan lisensi EchoCV dari sekolah Anda.`,
@@ -22,7 +29,14 @@ const COPY = defineCopy({
     badEmail: "Enter a valid email address, for example name@email.com.",
     tooMany: "Too many requests. Wait a few minutes, then try again.",
     noGoogle: "Signing in with Google is not available yet. Use your email for now.",
-    linkFailed: "The sign-in link could not be sent. Try again in a moment.",
+    badPassword: "The password needs 8 to 128 characters.",
+    wrongCredentials: "Wrong email or password. No password yet? Create or reset it below.",
+    notSetUp: "Emailing codes is not set up on this server yet.",
+    sendFailed: "The code could not be sent. Try again in a moment.",
+    wrongCode: "That code is wrong. Check your email, then try again.",
+    badCode: "Enter the 6 digits from your email.",
+    codeExpired: "The code no longer works. Start again to ask for a new one.",
+    signInFailed: "Signing in did not work. Try again in a moment.",
     badDate: "Enter a valid date of birth.",
     underAge: (age: number) =>
       `EchoCV is only for users aged ${age} or older. If you are under ${age}, use an EchoCV licence from your school.`,
@@ -41,28 +55,53 @@ export function afterSignIn(next: string) {
   return `${SIGN_UP_PATH}?${new URLSearchParams({ next })}`;
 }
 
-export type SignInResult = { ok: true; url?: string } | { ok: false; message: string };
+export type AuthResult = { ok: true; url?: string; next?: string } | { ok: false; message: string; restart?: boolean };
 
-export async function signIn(
-  by: { email: string } | { provider: "google" },
-  next: string,
-  fetcher: typeof fetch = fetch,
-  locale: Locale = "id",
-): Promise<SignInResult> {
+export type SignInBy = { provider: "google" } | { email: string; password: string; mode: "password" | "set-password" };
+
+const PROBLEMS = {
+  bad_email: "badEmail",
+  bad_password: "badPassword",
+  wrong_credentials: "wrongCredentials",
+  too_many: "tooMany",
+  email_not_set_up: "notSetUp",
+  send_failed: "sendFailed",
+  wrong_code: "wrongCode",
+  bad_code: "badCode",
+  code_expired: "codeExpired",
+  google_unavailable: "noGoogle",
+} as const;
+
+async function postAuth(path: string, body: object, fetcher: typeof fetch, locale: Locale): Promise<AuthResult> {
   const t = COPY[locale];
-  const res = await fetcher("/api/auth/sign-in", {
+  const res = await fetcher(`/api/auth/${path}`, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ ...by, next: afterSignIn(next) }),
+    body: JSON.stringify(body),
   }).catch(() => null);
   if (!res) return { ok: false, message: t.offline };
-  if (res.ok) {
-    const body = (await res.json().catch(() => null)) as { url?: string } | null;
-    return { ok: true, url: body?.url };
-  }
-  if (res.status === 400) return { ok: false, message: t.badEmail };
-  if (res.status === 429) return { ok: false, message: t.tooMany };
-  return { ok: false, message: "provider" in by ? t.noGoogle : t.linkFailed };
+  const answer = (await res.json().catch(() => null)) as { url?: string; next?: string; code?: string } | null;
+  if (res.ok) return { ok: true, url: answer?.url, next: answer?.next };
+  const problem = PROBLEMS[answer?.code as keyof typeof PROBLEMS] ?? "signInFailed";
+  return { ok: false, message: t[problem], ...(answer?.code === "code_expired" ? { restart: true } : {}) };
+}
+
+export function signIn(
+  by: SignInBy,
+  next: string,
+  remember: boolean,
+  fetcher: typeof fetch = fetch,
+  locale: Locale = "id",
+) {
+  return postAuth("sign-in", { ...by, remember, locale, next: afterSignIn(next) }, fetcher, locale);
+}
+
+export function verifyCode(code: string, fetcher: typeof fetch = fetch, locale: Locale = "id") {
+  return postAuth("verify", { code }, fetcher, locale);
+}
+
+export function resendCode(fetcher: typeof fetch = fetch, locale: Locale = "id") {
+  return postAuth("resend", {}, fetcher, locale);
 }
 
 export async function signOut(fetcher: typeof fetch = fetch): Promise<boolean> {

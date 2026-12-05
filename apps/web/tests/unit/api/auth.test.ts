@@ -44,6 +44,12 @@ vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({ auth, from: fakeQuery }),
 }));
 
+vi.mock("server-only", () => ({}));
+
+vi.mock("next/headers", () => ({
+  cookies: async () => ({ get: () => undefined, set: () => undefined }),
+}));
+
 vi.mock("@supabase/ssr", () => ({
   createServerClient: () => ({ auth: { getClaims: async () => ({ data: claims ? { claims } : null }) } }),
 }));
@@ -68,7 +74,6 @@ beforeEach(() => {
     getUser: vi.fn(async () => ({ data: { user } })),
     exchangeCodeForSession: vi.fn(async (code: string) => ({ error: code === "good" ? null : { message: "bad" } })),
     signInWithOAuth: vi.fn(async () => ({ data: { url: "https://accounts.google.test/auth" }, error: null })),
-    signInWithOtp: vi.fn(async () => ({ error: null })),
   };
 });
 
@@ -139,6 +144,7 @@ describe("safeNextPath", () => {
     ["//evil.test", "/dashboard"],
     ["/\\evil.test", "/dashboard"],
     ["dashboard", "/dashboard"],
+    ["/\t/evil.test", "/dashboard"],
   ])("turns %s into %s", (next, expected) => {
     expect(safeNextPath(next)).toBe(expected);
   });
@@ -217,20 +223,21 @@ describe("POST /api/auth/sign-in", () => {
     });
   });
 
-  it("emails a sign-in link", async () => {
-    const response = await signIn(jsonRequest("http://app.test/api/auth/sign-in", { email: " user@example.test " }));
-    expect(response.status).toBe(200);
-    expect(auth.signInWithOtp).toHaveBeenCalledWith(expect.objectContaining({ email: "user@example.test" }));
+  it("never asks Supabase for a session from an email and password alone", async () => {
+    const response = await signIn(jsonRequest("http://app.test/api/auth/sign-in", { email: "user@example.test", password: "long enough" }));
+    expect(response.status).toBe(503);
   });
 
-  it.each([{ email: "not-an-email" }, {}, { provider: "github" }])("rejects %j", async (body) => {
-    expect((await signIn(jsonRequest("http://app.test/api/auth/sign-in", body))).status).toBe(400);
-    expect(auth.signInWithOtp).not.toHaveBeenCalled();
-  });
-
-  it("passes on rate limiting", async () => {
-    auth.signInWithOtp.mockResolvedValueOnce({ error: { status: 429, message: "slow down" } });
-    expect((await signIn(jsonRequest("http://app.test/api/auth/sign-in", { email: "user@example.test" }))).status).toBe(429);
+  it.each([
+    [{ email: "not-an-email", password: "long enough" }, "bad_email"],
+    [{ provider: "github" }, "bad_email"],
+    [{ email: "user@example.test" }, "bad_password"],
+    [{ email: "user@example.test", password: "short", mode: "set-password" }, "bad_password"],
+    [{ email: "user@example.test", password: "a".repeat(129) }, "bad_password"],
+  ])("rejects %j", async (body, code) => {
+    const response = await signIn(jsonRequest("http://app.test/api/auth/sign-in", body));
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ code });
   });
 });
 

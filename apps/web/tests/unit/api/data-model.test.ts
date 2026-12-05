@@ -483,3 +483,26 @@ describe("business rules", () => {
     ).rejects.toThrow(/check constraint/);
   });
 });
+
+describe("session quota refunds", () => {
+  it("never gives a session back once it has had questions, even after they are removed or moved", async () => {
+    await db.exec("reset role; truncate public.session_usage, public.practice_sessions cascade; delete from public.subscription_periods; delete from public.subscriptions;");
+    const result = await asUser(alice, async () => {
+      const used = await createSession(alice);
+      const target = await createSession(alice);
+      await db.query(
+        "insert into public.session_questions (session_id, user_id, position, question_id, question_text) values ($1, $2, 0, 'q', 't')",
+        [used, alice],
+      );
+      await db.query("update public.session_questions set session_id = $1 where session_id = $2", [target, used]);
+      await db.query("delete from public.session_questions where session_id = $1", [target]);
+      const refunds = [];
+      for (const id of [used, target]) {
+        refunds.push((await db.query<{ ok: boolean }>("select public.discard_new_session($1) as ok", [id])).rows[0].ok);
+      }
+      const usage = await db.query<{ live_used: number }>("select live_used from public.my_plan_usage()");
+      return { refunds, used: usage.rows[0].live_used };
+    });
+    expect(result).toEqual({ refunds: [false, false], used: 2 });
+  });
+});

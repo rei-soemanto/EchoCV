@@ -30,6 +30,7 @@ create table public.session_usage (
   user_id uuid not null references auth.users (id) on delete cascade,
   session_id uuid unique references public.practice_sessions (id) on delete set null,
   mode text not null check (mode in ('live', 'upload')),
+  has_questions boolean not null default false,
   created_at timestamptz not null default now()
 );
 
@@ -40,8 +41,10 @@ alter table public.session_usage enable row level security;
 create policy "Read own session usage" on public.session_usage for select to authenticated
   using ((select auth.uid()) = user_id);
 
-insert into public.session_usage (user_id, session_id, mode, created_at)
-  select user_id, id, mode, created_at from public.practice_sessions;
+insert into public.session_usage (user_id, session_id, mode, created_at, has_questions)
+  select s.user_id, s.id, s.mode, s.created_at,
+    exists (select 1 from public.session_questions q where q.session_id = s.id)
+  from public.practice_sessions s;
 
 create function public.plan_window(p_user uuid, p_at timestamptz)
 returns table (current_plan text, window_start timestamptz, window_end timestamptz, live_limit integer, upload_limit integer)
@@ -108,6 +111,19 @@ revoke execute on function public.count_session_usage() from public, anon, authe
 create trigger practice_sessions_count_usage after insert on public.practice_sessions
   for each row execute function public.count_session_usage();
 
+create function public.keep_used_session() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  update public.session_usage u set has_questions = true where u.session_id = new.session_id;
+  return null;
+end;
+$$;
+
+revoke execute on function public.keep_used_session() from public, anon, authenticated;
+
+create trigger session_questions_keep_usage after insert or update of session_id on public.session_questions
+  for each row execute function public.keep_used_session();
+
 create function public.my_plan_usage()
 returns table (
   current_plan text,
@@ -147,7 +163,7 @@ begin
       and s.id = p_session_id
       and s.user_id = (select auth.uid())
       and s.status = 'in_progress'
-      and not exists (select 1 from public.session_questions q where q.session_id = s.id);
+      and not u.has_questions;
   if not found then
     return false;
   end if;

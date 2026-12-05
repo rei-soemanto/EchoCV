@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { afterSignIn, birthDateError, saveProfile, signIn, verifyCode, type ProfileForm } from "@/lib/auth";
+import { afterSignIn, birthDateError, newPasswordError, saveProfile, signIn, verifyCode, type ProfileForm } from "@/lib/auth";
 import { safeNextPath } from "@/lib/supabase/proxy";
 
 function fakeFetch(reply: Response | Error) {
@@ -41,6 +41,39 @@ describe("signIn", () => {
 
   it("explains a dropped connection", async () => {
     expect(await signIn(credentials, "/", false, fakeFetch(new TypeError("offline")).fetch)).toMatchObject({ ok: false });
+  });
+});
+
+describe("newPasswordError", () => {
+  it("accepts a new password typed the same twice", () => {
+    expect(newPasswordError("correct horse", "correct horse")).toBeNull();
+  });
+
+  it.each([
+    ["short", "short", "8 sampai 128"],
+    ["x".repeat(129), "x".repeat(129), "8 sampai 128"],
+    ["correct horse", "correct hors", "belum sama"],
+  ])("explains why %s cannot be saved", (password, again, text) => {
+    expect(newPasswordError(password, again)).toContain(text);
+  });
+
+  it("explains in English", () => {
+    expect(newPasswordError("correct horse", "other horse", "en")).toBe("The two passwords do not match.");
+  });
+});
+
+describe("signIn to change a password", () => {
+  it("asks for a code to set the new password and comes back to the settings page", async () => {
+    const f = fakeFetch(reply(200, { sent: true }));
+    expect(await signIn({ email: "a@b.co", password: "new horse 1", mode: "set-password" }, "/privacy?password=changed", false, f.fetch, "en")).toMatchObject({ ok: true });
+    expect(f.body()).toMatchObject({
+      email: "a@b.co",
+      password: "new horse 1",
+      mode: "set-password",
+      remember: false,
+      locale: "en",
+      next: "/sign-up?next=%2Fprivacy%3Fpassword%3Dchanged",
+    });
   });
 });
 

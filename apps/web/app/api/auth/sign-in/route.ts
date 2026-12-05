@@ -6,7 +6,8 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export async function POST(request: Request) {
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
   const next = safeNextPath(typeof body?.next === "string" ? body.next : null);
-  const callback = new URL("/api/auth/callback", request.url);
+  // A self-hosted server sees itself as localhost in request.url, so it is told its public address.
+  const callback = new URL("/api/auth/callback", process.env.APP_ORIGIN || request.url);
   callback.searchParams.set("next", next);
 
   const supabase = await createClient();

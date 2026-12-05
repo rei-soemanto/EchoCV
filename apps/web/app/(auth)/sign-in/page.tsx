@@ -48,7 +48,7 @@ export default async function SignInPage(props: PageProps<"/sign-in">) {
           </div>
         </div>
       </div>
-      <main className="relative flex flex-1 justify-center px-4 py-12 lg:items-center">
+      <main className="relative flex flex-1 justify-center overflow-x-clip px-4 pt-20 pb-12 lg:items-center">
         <LocaleToggle className="absolute top-4 right-4 md:right-12" />
         <SignInForm next={next} failed={params.auth_error !== undefined} />
       </main>

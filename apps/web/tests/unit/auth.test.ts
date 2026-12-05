@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { afterSignIn, birthDateError, saveProfile, signIn, type ProfileForm } from "@/lib/auth";
+import { afterSignIn, birthDateError, saveProfile, signIn, verifyCode, type ProfileForm } from "@/lib/auth";
 import { safeNextPath } from "@/lib/supabase/proxy";
 
 function fakeFetch(reply: Response | Error) {
@@ -12,30 +12,46 @@ function fakeFetch(reply: Response | Error) {
 }
 const reply = (status: number, body: unknown = {}) => new Response(JSON.stringify(body), { status });
 
+const credentials = { email: "a@b.co", password: "correct horse", mode: "password" as const };
+
 describe("signIn", () => {
   it("comes back through sign-up, which keeps the page the user wanted", async () => {
     const f = fakeFetch(reply(200, { sent: true }));
-    expect(await signIn({ email: "a@b.co" }, "/practice?x=1", f.fetch)).toEqual({ ok: true, url: undefined });
-    expect(f.body()).toEqual({ email: "a@b.co", next: "/sign-up?next=%2Fpractice%3Fx%3D1" });
+    expect(await signIn(credentials, "/practice?x=1", true, f.fetch)).toMatchObject({ ok: true });
+    expect(f.body()).toEqual({ ...credentials, remember: true, locale: "id", next: "/sign-up?next=%2Fpractice%3Fx%3D1" });
     expect(safeNextPath(afterSignIn("/practice"))).toBe("/sign-up?next=%2Fpractice");
   });
 
   it("hands back the Google address", async () => {
     const f = fakeFetch(reply(200, { url: "https://accounts.example/x" }));
-    expect(await signIn({ provider: "google" }, "/dashboard", f.fetch)).toEqual({ ok: true, url: "https://accounts.example/x" });
+    expect(await signIn({ provider: "google" }, "/dashboard", false, f.fetch)).toMatchObject({ ok: true, url: "https://accounts.example/x" });
   });
 
   it.each([
-    [400, "alamat email"],
-    [429, "Terlalu banyak"],
-    [502, "belum bisa dikirim"],
-  ])("explains status %i in Indonesian", async (status, text) => {
-    const result = await signIn({ email: "a@b.co" }, "/dashboard", fakeFetch(reply(status, { error: "English" })).fetch);
+    [400, "bad_email", "alamat email"],
+    [401, "wrong_credentials", "kata sandi salah"],
+    [429, "too_many", "Terlalu banyak"],
+    [502, "send_failed", "belum bisa dikirim"],
+    [503, "email_not_set_up", "belum disiapkan"],
+    [500, "unknown", "belum berhasil"],
+  ])("explains %i %s in Indonesian", async (status, code, text) => {
+    const result = await signIn(credentials, "/dashboard", false, fakeFetch(reply(status, { code })).fetch);
     expect(result).toMatchObject({ ok: false, message: expect.stringContaining(text) });
   });
 
   it("explains a dropped connection", async () => {
-    expect(await signIn({ email: "a@b.co" }, "/", fakeFetch(new TypeError("offline")).fetch)).toMatchObject({ ok: false });
+    expect(await signIn(credentials, "/", false, fakeFetch(new TypeError("offline")).fetch)).toMatchObject({ ok: false });
+  });
+});
+
+describe("verifyCode", () => {
+  it("returns where to go after the right code", async () => {
+    expect(await verifyCode("123456", fakeFetch(reply(200, { next: "/dashboard" })).fetch)).toMatchObject({ ok: true, next: "/dashboard" });
+  });
+
+  it("asks to start again only when the code no longer works", async () => {
+    expect(await verifyCode("123456", fakeFetch(reply(410, { code: "code_expired" })).fetch)).toMatchObject({ ok: false, restart: true });
+    expect(await verifyCode("123456", fakeFetch(reply(401, { code: "wrong_code" })).fetch)).not.toHaveProperty("restart");
   });
 });
 

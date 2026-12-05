@@ -74,7 +74,7 @@ describe("data model migrations", () => {
       `select relname, relrowsecurity from pg_class
        where relnamespace = 'public'::regnamespace and relkind = 'r'`,
     );
-    expect(rows.length).toBe(13);
+    expect(rows.length).toBe(16);
     expect(rows.every((row) => row.relrowsecurity)).toBe(true);
   });
 
@@ -86,6 +86,21 @@ describe("data model migrations", () => {
       { id: "answer-audio", public: false, file_size_limit: 52428800 },
       { id: "answer-videos", public: false, file_size_limit: 524288000 },
     ]);
+  });
+});
+
+describe("password sign-in tables", () => {
+  it("keeps password hashes, codes and attempts away from signed-in users", async () => {
+    await db.exec(`
+      insert into public.password_credentials (email, user_id, password_hash) values ('a@example.test', '${alice}', 'hash');
+      insert into public.auth_attempts (bucket) values ('bucket');
+      insert into public.sign_in_challenges (id, email, code_hash, next_path, locale, expires_at)
+        values ('id', 'a@example.test', 'hash', '/dashboard', 'id', now());
+    `);
+    for (const table of ["password_credentials", "sign_in_challenges", "auth_attempts"]) {
+      const seen = await asUser(alice, () => db.query(`select * from public.${table}`));
+      expect(seen.rows).toEqual([]);
+    }
   });
 });
 

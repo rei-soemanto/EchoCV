@@ -188,6 +188,19 @@ describe("GET /api/auth/callback", () => {
     expect(response.headers.get("location")).toBe("http://app.test/dashboard");
   });
 
+  it("redirects to the public address when the server only knows itself as localhost", async () => {
+    vi.stubEnv("APP_ORIGIN", "https://echocv.test");
+    const response = await callback(new Request("http://localhost:3000/api/auth/callback?code=good&next=/practice"));
+    await signIn(jsonRequest("http://localhost:3000/api/auth/sign-in", { provider: "google", next: "/practice" }));
+    vi.unstubAllEnvs();
+    expect(response.headers.get("location")).toBe("https://echocv.test/practice");
+    expect(auth.signInWithOAuth).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        options: expect.objectContaining({ redirectTo: "https://echocv.test/api/auth/callback?next=%2Fpractice" }),
+      }),
+    );
+  });
+
   it.each(["code=bad", "error=access_denied"])("goes back to sign in with an error when %s (UC-01 E1)", async (query) => {
     const response = await callback(new Request(`http://app.test/api/auth/callback?${query}`));
     expect(response.headers.get("location")).toBe("http://app.test/sign-in?auth_error=1");

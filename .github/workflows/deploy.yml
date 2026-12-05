@@ -1,0 +1,71 @@
+name: Deploy
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-vps
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    # The repository is public: only deploy a green push to this repository's main, never a pull request or fork.
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-latest
+    env:
+      SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SHA }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Set up SSH
+        env:
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          (umask 077; printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/id_ed25519)
+          printf '%s\n' "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
+      - name: Read the build settings from the server
+        env:
+          TARGET: ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}
+        run: |
+          # Only what the build needs, written to a file and never printed: the repository and its logs are public.
+          keys='HF_TOKEN|NEXT_PUBLIC_SUPABASE_URL|NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY|NEXT_PUBLIC_MIDTRANS_CLIENT_KEY'
+          ssh "$TARGET" "grep -E '^($keys)=' echocv/shared/.env" > apps/web/.env.local
+          for key in HF_TOKEN NEXT_PUBLIC_SUPABASE_URL NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY; do
+            grep -qE "^$key=.+" apps/web/.env.local || { echo "$key is not set in echocv/shared/.env on the server"; exit 1; }
+          done
+      - name: Build
+        run: pnpm models:pull && pnpm build
+      - name: Assemble the standalone server
+        run: |
+          cp -r apps/web/.next/static apps/web/.next/standalone/apps/web/.next/static
+          cp -r apps/web/public apps/web/.next/standalone/apps/web/public
+          cp .github/deploy/ecosystem.config.cjs .github/deploy/activate.sh apps/web/.next/standalone/
+          # Runtime secrets live only on the server.
+          find apps/web/.next/standalone -name '.env*' -not -path '*/node_modules/*' -delete
+      - name: Rsync and activate
+        env:
+          TARGET: ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}
+        run: |
+          rsync -az --delete --link-dest=../../current/ apps/web/.next/standalone/ "$TARGET:echocv/releases/$SHA/"
+          ssh "$TARGET" "bash echocv/releases/$SHA/activate.sh $SHA"

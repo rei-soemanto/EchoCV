@@ -2,6 +2,7 @@
 
 import session from "@echocv/shared/session.json";
 import Image from "next/image";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -10,6 +11,7 @@ import { ChoiceGroup } from "@/components/ui/choice-group";
 import { useLocale } from "@/lib/i18n/client";
 import { defineCopy } from "@/lib/i18n/locale";
 import { METHOD_COPY } from "@/lib/method-copy";
+import { formatPlanTime, sessionsLeft, type PlanUsage, type SessionMode } from "@/lib/plans";
 import { levelExplanation, questionSetExplanation, roleExplanation } from "@/lib/practice/setup";
 
 const LANGUAGES: Record<string, string> = { id: "Bahasa Indonesia", en: "English" };
@@ -45,7 +47,14 @@ const COPY = defineCopy({
     preparing: "Menyiapkan sesi…",
     toUpload: "Lanjut ke unggah",
     toCalibration: "Lanjut ke kalibrasi",
-    quota: "Sesi baru dihitung setelah analisis selesai. Analisis yang gagal tidak mengurangi kuota.",
+    quota: "Setiap sesi yang dimulai mengurangi kuota paket Anda, termasuk latihan cepat dan sesi yang tidak selesai.",
+    modeNames: { live: "Live", upload: "Unggah" } as Record<SessionMode, string>,
+    left: (mode: string, left: number, limit: number) => `${mode}: ${left} dari ${limit} sesi tersisa`,
+    notIncluded: (mode: string) => `${mode}: tidak termasuk di paket Anda`,
+    usedUp: (mode: string, date: string) => `Sesi ${mode} di paket Anda sudah habis sampai ${date} WIB.`,
+    notInPlan: (mode: string) => `Mode ${mode} tidak termasuk di paket Anda.`,
+    summaryLeft: "Sisa sesi mode ini",
+    seePlans: "Lihat paket",
   },
   en: {
     modes: { live: "Live: record now", upload: "Upload: a video recording" } as Record<string, string>,
@@ -78,7 +87,14 @@ const COPY = defineCopy({
     preparing: "Preparing the session…",
     toUpload: "Continue to upload",
     toCalibration: "Continue to calibration",
-    quota: "A session only counts once its analysis is finished. A failed analysis does not use your quota.",
+    quota: "Every session you start uses your plan's quota, including quick practice and sessions you do not finish.",
+    modeNames: { live: "Live", upload: "Upload" } as Record<SessionMode, string>,
+    left: (mode: string, left: number, limit: number) => `${mode}: ${left} of ${limit} sessions left`,
+    notIncluded: (mode: string) => `${mode}: not included in your plan`,
+    usedUp: (mode: string, date: string) => `You have used all ${mode} sessions in your plan until ${date} WIB.`,
+    notInPlan: (mode: string) => `${mode} mode is not included in your plan.`,
+    summaryLeft: "Sessions left in this mode",
+    seePlans: "See plans",
   },
 });
 
@@ -96,11 +112,28 @@ function SummaryItem({ label, value, empty }: { label: string; value?: string; e
 
 export type SetupEnums = { roles: string[]; levels: string[]; question_sets: string[] };
 
-export function SetupForm({ enums, quick, language }: { enums: SetupEnums; quick: boolean; language: string }) {
+const MODES: SessionMode[] = ["live", "upload"];
+
+export function SetupForm({
+  enums,
+  quick,
+  language,
+  usage,
+}: {
+  enums: SetupEnums;
+  quick: boolean;
+  language: string;
+  usage: PlanUsage | null;
+}) {
   const router = useRouter();
   const locale = useLocale();
   const t = COPY[locale];
-  const [choices, setChoices] = useState<Choices>({ language, mode: "live" });
+  const [spent, setSpent] = useState<SessionMode[]>([]);
+  const blocked = MODES.filter((mode) => spent.includes(mode) || sessionsLeft(usage, mode) === 0);
+  const [choices, setChoices] = useState<Choices>({
+    language,
+    mode: blocked.includes("live") && !blocked.includes("upload") ? "upload" : "live",
+  });
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const set = (field: Field) => (value: string) => setChoices((c) => ({ ...c, [field]: value }));
@@ -110,6 +143,12 @@ export function SetupForm({ enums, quick, language }: { enums: SetupEnums; quick
   const selectedRole = roleExplanation(choices.role, locale);
   const selectedLevel = levelExplanation(choices.level, locale);
   const selectedSet = questionSetExplanation(choices.question_set, choices.role, locale);
+  const mode = (choices.mode === "upload" ? "upload" : "live") as SessionMode;
+  const modeBlocked = blocked.includes(mode);
+  const until = formatPlanTime(usage?.window_end ?? null, locale) ?? "";
+  const blockedText =
+    usage && usage[mode].limit === 0 ? t.notInPlan(t.modeNames[mode]) : t.usedUp(t.modeNames[mode], until);
+  const modeLeft = sessionsLeft(usage, mode);
 
   async function start(event: React.FormEvent) {
     event.preventDefault();
@@ -124,7 +163,12 @@ export function SetupForm({ enums, quick, language }: { enums: SetupEnums; quick
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ job_field: "IT", ...choices, quick_start: quick }),
     }).catch(() => null);
-    const body = (await res?.json().catch(() => null)) as { id?: string } | null;
+    const body = (await res?.json().catch(() => null)) as { id?: string; code?: string } | null;
+    if (res?.status === 403 && body?.code === "limit_reached") {
+      setBusy(false);
+      setSpent((current) => [...current, mode]);
+      return;
+    }
     if (!res?.ok || !body?.id) {
       setBusy(false);
       setError(res?.status === 401 ? t.expired : res?.status === 422 ? t.noQuestions : t.failed);
@@ -205,7 +249,19 @@ export function SetupForm({ enums, quick, language }: { enums: SetupEnums; quick
           options={Object.entries(t.modes)}
           value={choices.mode}
           onChange={set("mode")}
+          disabled={blocked}
         />
+        {usage && (
+          <ul className="text-body-sm -mt-4 flex flex-col gap-1 text-ink-secondary">
+            {MODES.map((item) => (
+              <li key={item}>
+                {usage[item].limit > 0
+                  ? t.left(t.modeNames[item], sessionsLeft(usage, item) ?? 0, usage[item].limit)
+                  : t.notIncluded(t.modeNames[item])}
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
 
       <aside className="flex flex-col gap-4 self-start border-t border-ink-primary pt-4 lg:sticky lg:top-12 lg:w-[340px]">
@@ -221,13 +277,24 @@ export function SetupForm({ enums, quick, language }: { enums: SetupEnums; quick
           />
           <SummaryItem label={t.summaryMode} value={choices.mode === "live" ? "Live" : t.upload} empty={t.notChosen} />
           <SummaryItem label={t.duration} value={t.durationValue(questions, minutes)} empty={t.notChosen} />
+          {usage && modeLeft !== null && (
+            <SummaryItem label={t.summaryLeft} value={`${modeLeft} / ${usage[mode].limit}`} empty={t.notChosen} />
+          )}
         </dl>
+        {modeBlocked && (
+          <div role="alert" className="text-body-sm flex flex-col items-start gap-2 bg-warning-bg px-4 py-3">
+            <p>{blockedText}</p>
+            <Link href="/plans" className={buttonVariants({ variant: "link", size: "text" })}>
+              {t.seePlans}
+            </Link>
+          </div>
+        )}
         {error && (
           <p role="alert" className="text-body-sm text-ink-danger">
             {error}
           </p>
         )}
-        <button type="submit" disabled={busy} className={buttonVariants({ className: "w-full" })}>
+        <button type="submit" disabled={busy || modeBlocked} className={buttonVariants({ className: "w-full" })}>
           <Image src="/icons/arrow-right.svg" alt="" width={20} height={20} />
           {busy ? t.preparing : choices.mode === "upload" ? t.toUpload : t.toCalibration}
         </button>

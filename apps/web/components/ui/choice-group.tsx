@@ -7,6 +7,7 @@ export function ChoiceGroup({
   options,
   value,
   onChange,
+  disabled = [],
 }: {
   name: string;
   label: string;
@@ -14,6 +15,7 @@ export function ChoiceGroup({
   options: readonly (readonly [string, string] | readonly [string, string, string | undefined])[];
   value?: string;
   onChange: (value: string) => void;
+  disabled?: readonly string[];
 }) {
   return (
     <fieldset className="flex w-full flex-col gap-3">
@@ -22,10 +24,13 @@ export function ChoiceGroup({
       <div className="grid gap-3 sm:grid-cols-2">
         {options.map(([key, text, description]) => {
           const checked = value === key;
+          const off = disabled.includes(key);
           return (
             <label
               key={key}
-              className={`text-body-sm flex min-h-12 cursor-pointer gap-3 rounded-md px-4 py-3 focus-within:ring-3 focus-within:ring-ring/50 ${
+              className={`text-body-sm flex min-h-12 gap-3 rounded-md px-4 py-3 focus-within:ring-3 focus-within:ring-ring/50 ${
+                off ? "cursor-not-allowed opacity-50" : "cursor-pointer"
+              } ${
                 description ? "items-start" : "items-center"
               } ${
                 checked
@@ -38,6 +43,7 @@ export function ChoiceGroup({
                 name={name}
                 value={key}
                 checked={checked}
+                disabled={off}
                 onChange={() => onChange(key)}
                 className="sr-only"
               />

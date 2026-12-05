@@ -17,12 +17,17 @@ let calls: Call[];
 let user: { id: string } | null;
 let failTable: string | null;
 let updateReturns: unknown;
+let limitReached: boolean;
+let discardReturns: boolean;
+let rpcCalls: { name: string; args: unknown }[];
 
 function fakeQuery(table: string) {
   const call: Call = { table, op: "", filters: [] };
   calls.push(call);
   const result = () =>
-    failTable === table
+    limitReached && table === "practice_sessions" && call.op === "insert"
+      ? { data: null, error: { code: "P0001", message: "session_limit_reached" } }
+      : failTable === table
       ? { data: null, error: { message: "failed" } }
       : call.op === "insert"
         ? { data: { id: "session-1", ...(call.payload as object), status: "in_progress" }, error: null }
@@ -44,6 +49,7 @@ vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({
     auth: { getUser: async () => ({ data: { user } }) },
     from: fakeQuery,
+    rpc: async (name: string, args: unknown) => (rpcCalls.push({ name, args }), { data: discardReturns, error: null }),
   }),
 }));
 
@@ -63,6 +69,9 @@ beforeEach(() => {
   user = { id: "user-1" };
   failTable = null;
   updateReturns = { id: sessionId, status: "finished", ended_at: "now" };
+  limitReached = false;
+  discardReturns = true;
+  rpcCalls = [];
 });
 
 describe("parseSessionRequest", () => {
@@ -173,10 +182,26 @@ describe("POST /api/sessions", () => {
     expect(response.status).toBe(400);
   });
 
-  it("removes the session again when its questions cannot be saved", async () => {
+  it("gives the session back to the quota when its questions cannot be saved", async () => {
     failTable = "session_questions";
     expect((await post(valid)).status).toBe(500);
+    expect(rpcCalls).toEqual([{ name: "discard_new_session", args: { p_session_id: "session-1" } }]);
+    expect(calls).toHaveLength(2);
+  });
+
+  it("still removes the session when it cannot be given back", async () => {
+    failTable = "session_questions";
+    discardReturns = false;
+    expect((await post(valid)).status).toBe(500);
     expect(calls[2]).toMatchObject({ table: "practice_sessions", op: "delete", filters: [["id", "session-1"]] });
+  });
+
+  it("answers 403 with the mode when the plan has no sessions of that mode left", async () => {
+    limitReached = true;
+    const response = await post({ ...valid, mode: "upload" });
+    expect(response.status).toBe(403);
+    expect(await response.json()).toMatchObject({ code: "limit_reached", mode: "upload" });
+    expect(calls.map((call) => call.table)).toEqual(["practice_sessions"]);
   });
 });
 

@@ -1,5 +1,6 @@
 import {
   mergeServerPlans,
+  PLAN_COLUMNS,
   PLANS,
   type ActivePlan,
   type ServerPlan,
@@ -19,9 +20,9 @@ export default async function PlansPage() {
   const [{ data: planRows }, { data: auth }] = await Promise.all([
     supabase
       .from("plans")
-      .select("id, name, price_idr, duration_days")
+      .select(PLAN_COLUMNS)
       .eq("active", true)
-      .order("price_idr", { ascending: true }),
+      .order("tier", { ascending: true }),
     supabase.auth.getUser(),
   ]);
 

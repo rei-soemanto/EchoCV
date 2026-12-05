@@ -1,5 +1,6 @@
 import bank from "../../../../../shared/questions/bank.json";
 
+import { loadPlanUsage } from "@/lib/db/plan-state";
 import { getLocale } from "@/lib/i18n/server";
 import { quickStartExplanation } from "@/lib/practice/setup";
 import { createClient } from "@/lib/supabase/server";
@@ -19,11 +20,10 @@ export default async function PracticePage(props: PageProps<"/practice">) {
   const quick = (await props.searchParams).quick !== undefined;
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getUser();
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("preferred_language")
-    .eq("id", auth.user?.id ?? "")
-    .maybeSingle();
+  const [{ data: profile }, usage] = await Promise.all([
+    supabase.from("profiles").select("preferred_language").eq("id", auth.user?.id ?? "").maybeSingle(),
+    loadPlanUsage(supabase),
+  ]);
   const locale = await getLocale();
   const t = COPY[locale];
   const { roles, levels, question_sets } = bank.enums;
@@ -45,6 +45,7 @@ export default async function PracticePage(props: PageProps<"/practice">) {
         quick={quick}
         language={profile?.preferred_language === "en" ? "en" : "id"}
         enums={{ roles, levels, question_sets }}
+        usage={usage}
       />
     </div>
   );

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { PlanCards } from "@/components/plan-cards";
+import { PlanUsageSummary } from "@/components/plan-usage";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { useLocale } from "@/lib/i18n/client";
@@ -11,12 +12,12 @@ import { defineCopy } from "@/lib/i18n/locale";
 import {
   fetchCurrentPlan,
   fetchPlans,
-  findPlan,
+  flashLocked,
   formatPlanDate,
+  formatPlanTime,
   institutionNote,
-  planStatus,
-  sprintLocked,
   localizePlans,
+  planName,
   type ActivePlan,
   type Plan,
 } from "@/lib/plans";
@@ -26,43 +27,37 @@ const COPY = defineCopy({
     title: "Paket",
     lead: "Mulai gratis. Beli paket hanya saat Anda memang punya wawancara dalam waktu dekat.",
     active: (name: string) => `Paket aktif: ${name}`,
-    until: (date: string) => `Aktif sampai ${date}. `,
+    until: (date: string) => `Aktif sampai ${date} WIB. `,
     sandbox: "Pembayaran memakai Midtrans sandbox. Tidak ada uang sungguhan yang ditarik.",
     yours: (name: string) => `Paket Anda: ${name}`,
     current: "Paket Anda saat ini",
     basic: "Paket dasar",
     renew: (name: string) => `Perpanjang ${name}`,
+    upgrade: (name: string) => `Naik ke ${name}`,
     campus: "Kampus dan institusi",
-    grace: (name: string) => `Masa tenggang: ${name}`,
     details: "Lihat status paket dan riwayat pembayaran",
-    graceTitle: (name: string, date: string) => `Paket ${name} Anda sudah berakhir pada ${date}`,
-    graceText: (date: string) =>
-      `Paket masih bisa dipakai selama masa tenggang sampai ${date}. Perpanjang sebelum itu agar tidak kembali ke Gratis; masa aktif baru dihitung dari tanggal paket berakhir.`,
-    renewNow: (name: string) => `Perpanjang ${name} sekarang`,
     locked: (date: string) => `Tersedia setelah ${date}`,
-    lockedNote: "Sprint Pass bisa dibeli setelah paket Premium atau Tahunan Anda berakhir.",
-    queuedNote: "Paket yang dibeli saat paket lain masih berjalan dimulai setelah paket itu berakhir.",
+    lockedNote: "Flash Pass bisa dibeli setelah paket Live atau Pro Anda berakhir.",
+    upgradeNote:
+      "Paket yang lebih tinggi langsung aktif setelah pembayaran dengan kuota baru, dan sisa paket sekarang berhenti. Paket yang sama atau lebih rendah dimulai setelah paket sekarang berakhir.",
   },
   en: {
     title: "Plans",
     lead: "Start for free. Buy a plan only when you really have an interview coming up.",
     active: (name: string) => `Active plan: ${name}`,
-    until: (date: string) => `Active until ${date}. `,
+    until: (date: string) => `Active until ${date} WIB. `,
     sandbox: "Payments use the Midtrans sandbox. No real money is taken.",
     yours: (name: string) => `Your plan: ${name}`,
     current: "Your current plan",
     basic: "Basic plan",
     renew: (name: string) => `Renew ${name}`,
+    upgrade: (name: string) => `Move up to ${name}`,
     campus: "Campuses and institutions",
-    grace: (name: string) => `Grace period: ${name}`,
     details: "See plan status and payment history",
-    graceTitle: (name: string, date: string) => `Your ${name} plan ended on ${date}`,
-    graceText: (date: string) =>
-      `You can keep using it during the grace period until ${date}. Renew before then so you don't go back to Free; the new time counts from the day the plan ended.`,
-    renewNow: (name: string) => `Renew ${name} now`,
     locked: (date: string) => `Available after ${date}`,
-    lockedNote: "Sprint Pass can be bought once your Premium or Yearly plan has ended.",
-    queuedNote: "A plan bought while another is still running starts when that plan ends.",
+    lockedNote: "The Flash Pass can be bought once your Live or Pro plan has ended.",
+    upgradeNote:
+      "A higher plan starts as soon as you pay, with a fresh quota, and the rest of your current plan stops. The same or a lower plan starts when your current plan ends.",
   },
 });
 
@@ -93,12 +88,12 @@ export function PlansView({
     };
   }, []);
 
-  const activeName = findPlan(plans, active.plan_id)?.name ?? active.plan_id;
-  const formattedEnd = formatPlanDate(active.ends_at, locale);
-  const status = planStatus(active);
-  const inGrace = status.phase === "grace";
-  const locked = sprintLocked(active);
-  const lockedUntil = formatPlanDate(active.sprint_locked_until ?? null, locale) ?? "";
+  const paid = active.plan_id !== "free";
+  const activeName = planName(plans, active.plan_id, locale);
+  const formattedEnd = formatPlanTime(active.ends_at, locale);
+  const locked = flashLocked(active);
+  const lockedUntil = formatPlanDate(active.flash_locked_until ?? null, locale) ?? "";
+  const activeTier = active.tier ?? 0;
 
   return (
     <div className="flex flex-col gap-10">
@@ -108,11 +103,11 @@ export function PlansView({
       </header>
 
       <p role="status" className="text-body-sm flex flex-wrap items-center gap-3 text-ink-secondary">
-        {active.plan_id !== "free" ? (
+        {paid ? (
           <>
-            <Badge tone={inGrace ? "warning" : "success"}>{inGrace ? t.grace(activeName) : t.active(activeName)}</Badge>
+            <Badge tone="success">{t.active(activeName)}</Badge>
             <span>
-              {formattedEnd && !inGrace ? t.until(formattedEnd) : ""}
+              {formattedEnd ? t.until(formattedEnd) : ""}
               {t.sandbox}
             </span>
           </>
@@ -127,27 +122,23 @@ export function PlansView({
         {t.details}
       </Link>
 
-      {inGrace && status.graceEndsAt && (
-        <div role="alert" className="flex flex-col items-start gap-3 border-l-2 border-warning-fill bg-surface-card px-4 py-4">
-          <p className="text-body font-semibold">{t.graceTitle(activeName, formatPlanDate(status.chainEndsAt, locale) ?? "")}</p>
-          <p className="text-body-sm text-ink-secondary">{t.graceText(formatPlanDate(status.graceEndsAt, locale) ?? "")}</p>
-          <Link href={`/plans/checkout?plan=${active.plan_id}`} className={buttonVariants()}>
-            {t.renewNow(activeName)}
-          </Link>
+      {active.usage && (
+        <div className="border-t border-border-default pt-6">
+          <PlanUsageSummary usage={active.usage} locale={locale} />
         </div>
       )}
-      {status.phase === "active" && <p className="text-body-sm -mt-4 text-ink-secondary">{t.queuedNote}</p>}
+      {paid && <p className="text-body-sm max-w-3xl text-ink-secondary">{t.upgradeNote}</p>}
 
       <PlanCards
         plans={plans}
         action={(plan) =>
           plan.id === "free" ? (
             <p className="text-label flex min-h-11 items-center justify-center border border-border-default text-ink-secondary">
-              {active.plan_id === "free" ? t.current : t.basic}
+              {paid ? t.basic : t.current}
             </p>
-          ) : plan.id === "sprint" && locked ? (
+          ) : plan.id === "flash" && locked ? (
             <div className="flex flex-col gap-1">
-              <p className="text-label flex min-h-11 items-center justify-center border border-border-default text-ink-tertiary">
+              <p className="text-label flex min-h-11 items-center justify-center border border-border-default px-2 text-center text-ink-tertiary">
                 {t.locked(lockedUntil)}
               </p>
               <p className="text-caption text-ink-secondary">{t.lockedNote}</p>
@@ -157,7 +148,7 @@ export function PlansView({
               href={`/plans/checkout?plan=${plan.id}`}
               className={buttonVariants({ variant: plan.featured ? "default" : "outline", className: "w-full" })}
             >
-              {plan.id === active.plan_id ? t.renew(plan.name) : plan.cta}
+              {plan.id === active.plan_id ? t.renew(plan.name) : paid && plan.tier > activeTier ? t.upgrade(plan.name) : plan.cta}
             </Link>
           )
         }

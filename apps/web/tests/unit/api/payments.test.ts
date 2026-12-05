@@ -13,6 +13,7 @@ let adminConfigured: boolean;
 let rpcCalls: { name: string; args: Row }[];
 let snapCalls: { url: string; init: RequestInit }[];
 let snapReply: () => Promise<Response>;
+let usageRow: Row | null;
 
 function table(name: string) {
   const filters: ((row: Row) => boolean)[] = [];
@@ -47,7 +48,11 @@ function table(name: string) {
 vi.mock("server-only", () => ({}));
 
 vi.mock("@/lib/supabase/server", () => ({
-  createClient: async () => ({ auth: { getUser: async () => ({ data: { user } }) }, from: table }),
+  createClient: async () => ({
+    auth: { getUser: async () => ({ data: { user } }) },
+    from: table,
+    rpc: async () => ({ data: usageRow ? [usageRow] : [], error: null }),
+  }),
 }));
 
 vi.mock("@/lib/supabase/admin", () => ({
@@ -75,7 +80,7 @@ const sign = (orderId: string, statusCode: string, gross: string, key = SERVER_K
   createHash("sha512").update(orderId + statusCode + gross + key).digest("hex");
 
 const notification = (overrides: Partial<MidtransNotification> = {}): MidtransNotification => {
-  const base = { order_id: "o1", status_code: "200", gross_amount: "15000.00", transaction_status: "settlement", transaction_id: "t1" };
+  const base = { order_id: "o1", status_code: "200", gross_amount: "9900.00", transaction_status: "settlement", transaction_id: "t1" };
   const merged = { ...base, ...overrides };
   return { signature_key: sign(merged.order_id, merged.status_code, merged.gross_amount), ...merged };
 };
@@ -87,6 +92,7 @@ beforeEach(() => {
   user = { id: ALICE, email: "alice@example.test" };
   adminConfigured = true;
   rpcCalls = [];
+  usageRow = null;
   snapCalls = [];
   snapReply = async () => Response.json({ token: "snap-token", redirect_url: "https://app.sandbox.midtrans.com/snap/v4/redirection/x" }, { status: 201 });
   vi.stubEnv("MIDTRANS_SERVER_KEY", SERVER_KEY);
@@ -98,10 +104,13 @@ beforeEach(() => {
   });
   db = {
     plans: [
-      { id: "sprint", name: "Sprint Pass", price_idr: 15000, duration_days: 7, active: true, grace_days: 0 },
-      { id: "premium", name: "Premium", price_idr: 29000, duration_days: 30, active: true, grace_days: 7 },
+      { id: "free", name: "Gratis", price_idr: 0, duration_days: 30, active: true, tier: 0, live_sessions: 3, upload_sessions: 0 },
+      { id: "flash", name: "Flash Pass", price_idr: 9900, duration_days: 1, active: true, tier: 1, live_sessions: 5, upload_sessions: 1 },
+      { id: "live", name: "Live Bulanan", price_idr: 19900, duration_days: 30, active: true, tier: 2, live_sessions: 15, upload_sessions: 0 },
+      { id: "pro", name: "Pro Bulanan", price_idr: 39900, duration_days: 30, active: true, tier: 3, live_sessions: 20, upload_sessions: 5 },
+      { id: "premium", name: "Premium", price_idr: 29000, duration_days: 30, active: false, tier: 3, live_sessions: 20, upload_sessions: 5 },
     ],
-    payment_orders: [{ id: "o1", user_id: ALICE, plan_id: "sprint", amount_idr: 15000, status: "pending" }],
+    payment_orders: [{ id: "o1", user_id: ALICE, plan_id: "flash", amount_idr: 9900, status: "pending" }],
     subscriptions: [],
     subscription_periods: [],
   };
@@ -123,13 +132,13 @@ describe("payment rules", () => {
   });
 
   it("compares Midtrans' decimal amount with the stored whole rupiah", () => {
-    expect(amountMatches("15000.00", 15000)).toBe(true);
+    expect(amountMatches("9900.00", 9900)).toBe(true);
     expect(amountMatches("1500.00", 15000)).toBe(false);
     expect(amountMatches("abc", 15000)).toBe(false);
   });
 
   it("keeps generated order IDs within Midtrans' 50-character limit", () => {
-    for (const planId of ["sprint", "premium", "yearly"]) {
+    for (const planId of ["flash", "live", "pro", "pro_yearly"]) {
       const id = newOrderId(planId);
       expect(id.startsWith(`echocv-${planId}-`)).toBe(true);
       expect(id.length).toBeLessThanOrEqual(50);
@@ -146,31 +155,39 @@ describe("POST /api/checkout", () => {
     checkout(new Request("http://app.test/api/checkout", { method: "POST", body: JSON.stringify(body) }));
 
   it("creates a pending order at the stored price and returns the Snap token", async () => {
-    const response = await buy({ plan_id: "sprint" });
+    const response = await buy({ plan_id: "pro" });
     expect(response.status).toBe(201);
     const body = await response.json();
     expect(body.token).toBe("snap-token");
-    expect(body.order_id).toMatch(/^echocv-sprint-/);
-    expect(db.payment_orders.at(-1)).toMatchObject({ id: body.order_id, user_id: ALICE, amount_idr: 15000, status: "pending" });
+    expect(body.order_id).toMatch(/^echocv-pro-/);
+    expect(db.payment_orders.at(-1)).toMatchObject({ id: body.order_id, user_id: ALICE, amount_idr: 39900, status: "pending" });
     expect(snapCalls[0].url).toBe("https://app.sandbox.midtrans.com/snap/v1/transactions");
     const sent = JSON.parse(String(snapCalls[0].init.body));
-    expect(sent.transaction_details).toEqual({ order_id: body.order_id, gross_amount: 15000 });
+    expect(sent.transaction_details).toEqual({ order_id: body.order_id, gross_amount: 39900 });
+    expect(sent.enabled_payments).toBeUndefined();
     expect(new Headers(snapCalls[0].init.headers).get("authorization")).toBe(`Basic ${Buffer.from(`${SERVER_KEY}:`).toString("base64")}`);
   });
 
   it("stores the Snap token so the same order can be reopened", async () => {
-    const body = await (await buy({ plan_id: "sprint" })).json();
+    const body = await (await buy({ plan_id: "flash" })).json();
     expect(db.payment_orders.at(-1)).toMatchObject({ id: body.order_id, snap_token: "snap-token" });
+  });
+
+  it("hides virtual account payments for the Flash Pass", async () => {
+    await buy({ plan_id: "flash" });
+    const sent = JSON.parse(String(snapCalls[0].init.body));
+    expect(sent.enabled_payments).toContain("other_qris");
+    expect(sent.enabled_payments.some((method: string) => method.endsWith("_va") || method === "echannel")).toBe(false);
   });
 
   it("hands back a still-pending order for the same plan instead of creating a second one", async () => {
     const recent = new Date(Date.now() - 3_600_000).toISOString();
     db.payment_orders.push({
-      id: "open-1", user_id: ALICE, plan_id: "premium", amount_idr: 29000, status: "pending", created_at: recent,
+      id: "open-1", user_id: ALICE, plan_id: "pro", amount_idr: 39900, status: "pending", created_at: recent,
       snap_token: "old-token", snap_redirect_url: "https://app.sandbox.midtrans.com/snap/v4/redirection/old",
     });
     const before = db.payment_orders.length;
-    const body = await (await buy({ plan_id: "premium" })).json();
+    const body = await (await buy({ plan_id: "pro" })).json();
     expect(body).toMatchObject({ order_id: "open-1", token: "old-token", reused: true });
     expect(db.payment_orders).toHaveLength(before);
     expect(snapCalls).toHaveLength(0);
@@ -179,42 +196,47 @@ describe("POST /api/checkout", () => {
   it("creates a new order when the open one is too old to reuse", async () => {
     const old = new Date(Date.now() - 30 * 3_600_000).toISOString();
     db.payment_orders.push({
-      id: "open-old", user_id: ALICE, plan_id: "premium", amount_idr: 29000, status: "pending", created_at: old,
+      id: "open-old", user_id: ALICE, plan_id: "pro", amount_idr: 39900, status: "pending", created_at: old,
       snap_token: "old-token", snap_redirect_url: "https://app.sandbox.midtrans.com/snap/v4/redirection/old",
     });
-    const body = await (await buy({ plan_id: "premium" })).json();
-    expect(body.order_id).toMatch(/^echocv-premium-/);
+    const body = await (await buy({ plan_id: "pro" })).json();
+    expect(body.order_id).toMatch(/^echocv-pro-/);
   });
 
-  it("refuses Sprint Pass while Premium is still before its due date", async () => {
+  it("refuses the Flash Pass while a Live or Pro plan is running", async () => {
     const day = 86_400_000;
     db.subscription_periods.push({
-      user_id: ALICE, plan_id: "premium",
+      user_id: ALICE, plan_id: "live",
       starts_at: new Date(Date.now() - 10 * day).toISOString(), ends_at: new Date(Date.now() + 20 * day).toISOString(),
     });
-    const response = await buy({ plan_id: "sprint" });
+    const response = await buy({ plan_id: "flash" });
     expect(response.status).toBe(409);
-    expect(await response.json()).toMatchObject({ code: "downgrade_locked" });
+    expect(await response.json()).toMatchObject({ code: "flash_locked" });
     expect(snapCalls).toHaveLength(0);
+    expect((await buy({ plan_id: "pro" })).status).toBe(201);
   });
 
-  it("allows Sprint Pass again once Premium is in its grace period", async () => {
+  it("allows the Flash Pass again right after the plan ends, with no grace period", async () => {
     const day = 86_400_000;
     db.subscription_periods.push({
       user_id: ALICE, plan_id: "premium",
-      starts_at: new Date(Date.now() - 33 * day).toISOString(), ends_at: new Date(Date.now() - 3 * day).toISOString(),
+      starts_at: new Date(Date.now() - 31 * day).toISOString(), ends_at: new Date(Date.now() - day).toISOString(),
     });
-    expect((await buy({ plan_id: "sprint" })).status).toBe(201);
+    expect((await buy({ plan_id: "flash" })).status).toBe(201);
   });
 
   it("never trusts a price sent by the browser", async () => {
-    await buy({ plan_id: "sprint", price_idr: 1 });
-    expect(JSON.parse(String(snapCalls[0].init.body)).transaction_details.gross_amount).toBe(15000);
+    await buy({ plan_id: "flash", price_idr: 1 });
+    expect(JSON.parse(String(snapCalls[0].init.body)).transaction_details.gross_amount).toBe(9900);
+  });
+
+  it("does not sell retired plans", async () => {
+    expect((await buy({ plan_id: "premium" })).status).toBe(404);
   });
 
   it("marks the order failed when Midtrans refuses it", async () => {
     snapReply = async () => Response.json({ error_messages: ["bad"] }, { status: 401 });
-    expect((await buy({ plan_id: "sprint" })).status).toBe(502);
+    expect((await buy({ plan_id: "flash" })).status).toBe(502);
     expect(db.payment_orders.at(-1)?.status).toBe("failed");
   });
 
@@ -228,16 +250,16 @@ describe("POST /api/checkout", () => {
 
   it("refuses when payments are not configured", async () => {
     vi.stubEnv("MIDTRANS_SERVER_KEY", "");
-    expect((await buy({ plan_id: "sprint" })).status).toBe(503);
+    expect((await buy({ plan_id: "flash" })).status).toBe(503);
     adminConfigured = false;
     vi.stubEnv("MIDTRANS_SERVER_KEY", SERVER_KEY);
-    expect((await buy({ plan_id: "sprint" })).status).toBe(503);
+    expect((await buy({ plan_id: "flash" })).status).toBe(503);
     expect(snapCalls).toEqual([]);
   });
 
   it("rejects a signed-out visitor", async () => {
     user = null;
-    expect((await buy({ plan_id: "sprint" })).status).toBe(401);
+    expect((await buy({ plan_id: "flash" })).status).toBe(401);
   });
 });
 
@@ -251,7 +273,7 @@ describe("POST /api/payments/midtrans", () => {
   it("verifies with the separate signature key when the merchant has one", async () => {
     vi.stubEnv("MIDTRANS_SIGNATURE_KEY", SIGNATURE_KEY);
     expect((await post(notification())).status).toBe(401);
-    const signed = { ...notification(), signature_key: sign("o1", "200", "15000.00", SIGNATURE_KEY) };
+    const signed = { ...notification(), signature_key: sign("o1", "200", "9900.00", SIGNATURE_KEY) };
     expect((await post(signed)).status).toBe(200);
     expect(db.payment_orders[0].status).toBe("paid");
   });
@@ -263,7 +285,7 @@ describe("POST /api/payments/midtrans", () => {
   });
 
   it("refuses a forged signature and changes nothing", async () => {
-    const forged = { ...notification(), signature_key: sign("o1", "200", "15000.00", "wrong-key") };
+    const forged = { ...notification(), signature_key: sign("o1", "200", "9900.00", "wrong-key") };
     expect((await post(forged)).status).toBe(401);
     expect(rpcCalls).toEqual([]);
   });
@@ -311,33 +333,32 @@ describe("GET /api/plan", () => {
     expect(await (await currentPlan()).json()).toEqual({ plan_id: "free", starts_at: null, ends_at: null });
   });
 
-  it("returns the current period and the plans queued after it", async () => {
-    db.subscription_periods.push(period("premium", -10, 20), { ...period("premium", 20, 50) });
+  it("returns the current period, its tier and the plans queued after it", async () => {
+    db.subscription_periods.push(period("live", -10, 20), { ...period("live", 20, 50) });
     const body = await (await currentPlan()).json();
-    expect(body).toMatchObject({ plan_id: "premium", phase: "active", grace_days: 7 });
+    expect(body).toMatchObject({ plan_id: "live", tier: 2, flash_locked_until: db.subscription_periods[1].ends_at });
     expect(body.queued).toHaveLength(1);
     expect(body.chain_ends_at).toBe(db.subscription_periods[1].ends_at);
   });
 
-  it("keeps Premium during its grace period after it ends", async () => {
-    db.subscription_periods.push(period("premium", -32, -2));
-    expect(await (await currentPlan()).json()).toMatchObject({ plan_id: "premium", phase: "grace" });
-  });
-
-  it("gives Sprint Pass no grace period", async () => {
-    db.subscription_periods.push(period("sprint", -8, -1));
+  it("falls back to free the moment the last plan ends", async () => {
+    db.subscription_periods.push(period("pro", -31, -1));
     expect((await (await currentPlan()).json()).plan_id).toBe("free");
   });
 
-  it("gives a cancelled subscription no grace period", async () => {
-    db.subscription_periods.push(period("premium", -32, -2));
-    db.subscriptions.push({ user_id: ALICE, plan_id: "premium", cancelled_at: new Date(Date.now() - 10 * day).toISOString() });
-    expect((await (await currentPlan()).json()).plan_id).toBe("free");
-  });
-
-  it("falls back to free once the grace period has ended", async () => {
-    db.subscription_periods.push(period("premium", -40, -10));
-    expect((await (await currentPlan()).json()).plan_id).toBe("free");
+  it("adds the sessions used in the current window", async () => {
+    usageRow = {
+      current_plan: "flash", window_start: "2026-12-05T00:00:00Z", window_end: "2026-12-06T00:00:00Z",
+      live_limit: 5, upload_limit: 1, live_used: 2, upload_used: 1,
+    };
+    db.subscription_periods.push(period("flash", 0, 1));
+    expect((await (await currentPlan()).json()).usage).toEqual({
+      plan_id: "flash",
+      window_start: "2026-12-05T00:00:00Z",
+      window_end: "2026-12-06T00:00:00Z",
+      live: { used: 2, limit: 5 },
+      upload: { used: 1, limit: 1 },
+    });
   });
 
   it("rejects a signed-out visitor", async () => {
@@ -347,15 +368,16 @@ describe("GET /api/plan", () => {
 });
 
 describe("GET /api/plans", () => {
-  it("lists the active paid plans cheapest first, without needing sign-in", async () => {
+  it("lists the active plans with their session limits by tier, without needing sign-in", async () => {
     user = null;
-    db.plans.unshift({ id: "yearly", name: "Tahunan", price_idr: 299000, duration_days: 365, active: true });
-    db.plans.push({ id: "old", name: "Old", price_idr: 1000, duration_days: 1, active: false });
+    db.plans.push({ id: "pro_yearly", name: "Pro Tahunan", price_idr: 449000, duration_days: 365, active: true, tier: 4, live_sessions: 20, upload_sessions: 5 });
     const body = await (await listPlans()).json();
-    expect(body.plans.map((plan: Row) => [plan.id, plan.price_idr])).toEqual([
-      ["sprint", 15000],
-      ["premium", 29000],
-      ["yearly", 299000],
+    expect(body.plans.map((plan: Row) => [plan.id, plan.price_idr, plan.live_sessions, plan.upload_sessions])).toEqual([
+      ["free", 0, 3, 0],
+      ["flash", 9900, 5, 1],
+      ["live", 19900, 15, 0],
+      ["pro", 39900, 20, 5],
+      ["pro_yearly", 449000, 20, 5],
     ]);
   });
 });

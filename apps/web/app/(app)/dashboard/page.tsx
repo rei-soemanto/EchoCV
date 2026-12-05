@@ -1,11 +1,13 @@
 import Image from "next/image";
 import Link from "next/link";
 
+import { PlanUsageSummary } from "@/components/plan-usage";
 import { SessionTable } from "@/components/session-table";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { requireProfile } from "@/lib/db/current-profile";
 import { loadHistory } from "@/lib/db/history";
+import { loadPlanUsage } from "@/lib/db/plan-state";
 import {
   failureReasonMessage,
   parseFailureReason,
@@ -13,6 +15,7 @@ import {
   type RecentUpload,
 } from "@/lib/practice/video-upload";
 import { getLocale } from "@/lib/i18n/server";
+import { localizePlans, planName, PLANS } from "@/lib/plans";
 import { decimal, nextSteps } from "@/lib/report/view";
 import { createClient } from "@/lib/supabase/server";
 
@@ -42,6 +45,7 @@ const COPY = {
     recent: "Sesi terakhir",
     all: "Lihat semua sesi",
     none: "Belum ada sesi latihan.",
+    usage: (plan: string) => `Kuota paket ${plan}`,
   },
   en: {
     title: "Home",
@@ -68,6 +72,7 @@ const COPY = {
     recent: "Recent sessions",
     all: "See all sessions",
     none: "No practice sessions yet.",
+    usage: (plan: string) => `${plan} plan quota`,
   },
 };
 
@@ -100,7 +105,7 @@ export default async function DashboardPage() {
   const account = await requireProfile();
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getUser();
-  const [history, uploadsResult] = auth.user
+  const [history, uploadsResult, usage] = auth.user
     ? await Promise.all([
         loadHistory(supabase, auth.user.id, 20),
         supabase
@@ -110,8 +115,9 @@ export default async function DashboardPage() {
           .in("status", ["processing", "failed"])
           .order("created_at", { ascending: false })
           .limit(10),
+        loadPlanUsage(supabase),
       ])
-    : [null, { data: [] }];
+    : [null, { data: [] }, null];
   if (!history) throw new Error("Could not load the practice history.");
 
   const recentUploads: RecentUpload[] = ((uploadsResult.data ?? []) as UploadRow[])
@@ -152,6 +158,13 @@ export default async function DashboardPage() {
           {t.quick}
         </Link>
       </div>
+
+      {usage && (
+        <section className="flex flex-col gap-4 border-t border-ink-primary pt-6">
+          <h2 className="text-h2">{t.usage(planName(localizePlans(PLANS, locale), usage.plan_id, locale))}</h2>
+          <PlanUsageSummary usage={usage} locale={locale} title={false} plansLink />
+        </section>
+      )}
 
       {latest && (
         <dl className="grid gap-10 sm:grid-cols-3">

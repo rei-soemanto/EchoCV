@@ -2,16 +2,20 @@ import Link from "next/link";
 
 import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
+import { PlanUsageSummary } from "@/components/plan-usage";
 import { ProgressBar } from "@/components/ui/progress-bar";
 import { loadActivePlan } from "@/lib/db/plan-state";
 import { getLocale } from "@/lib/i18n/server";
 import {
   findPlan,
-  formatPlanDate,
+  formatPlanTime,
   formatRupiah,
+  isPaidPlanId,
   localizePlans,
   mergeServerPlans,
   paymentOutcome,
+  PLAN_COLUMNS,
+  planName,
   planStatus,
   PLANS,
   type PaymentOrder,
@@ -21,29 +25,22 @@ import {
 } from "@/lib/plans";
 import { createClient } from "@/lib/supabase/server";
 
-import { CancelSubscription } from "./cancel-subscription";
-
 const COPY = {
   id: {
     title: "Status paket",
     lead: "Lihat berapa lama paket Anda masih aktif dan semua pembayaran Anda.",
-    phases: { free: "Gratis", active: "Aktif", grace: "Masa tenggang" } as Record<PlanPhase, string>,
+    phases: { free: "Gratis", active: "Aktif" } as Record<PlanPhase, string>,
     current: "Paket saat ini",
     started: "Mulai",
     ends: "Berakhir",
     allEnds: "Semua paket berakhir",
     daysLeft: (n: number) => `${n} hari lagi`,
+    hoursLeft: (n: number) => `${n} jam lagi`,
     usedLabel: "Masa aktif yang sudah terpakai",
     used: (percent: number) => `${percent}% masa aktif sudah terpakai`,
     next: "Berikutnya",
     nextText: (name: string, start: string, end: string) => `${name}, mulai ${start} sampai ${end}`,
-    graceTitle: "Paket Anda sudah berakhir",
-    graceText: (days: number, date: string) =>
-      `Paket ini masih bisa dipakai selama masa tenggang ${days} hari, sampai ${date}. Setelah itu paket berhenti dan akun kembali ke Gratis. Jika Anda memperpanjang sekarang, masa aktif baru dihitung dari tanggal paket berakhir.`,
-    graceLabel: "Masa tenggang yang sudah terpakai",
-    graceLeft: (n: number) => `${n} hari masa tenggang tersisa`,
-    cancelledTitle: "Langganan dibatalkan",
-    cancelledText: (date: string) => `Paket tetap berjalan sampai ${date}, lalu berakhir tanpa masa tenggang.`,
+    endNote: "Paket tidak diperpanjang otomatis. Saat paket berakhir, akun langsung kembali ke Gratis.",
     renew: "Perpanjang paket",
     freeText: "Anda memakai paket Gratis.",
     seePlans: "Lihat paket",
@@ -62,23 +59,18 @@ const COPY = {
   en: {
     title: "Plan status",
     lead: "See how long your plan stays active and all of your payments.",
-    phases: { free: "Free", active: "Active", grace: "Grace period" } as Record<PlanPhase, string>,
+    phases: { free: "Free", active: "Active" } as Record<PlanPhase, string>,
     current: "Current plan",
     started: "Started",
     ends: "Ends",
     allEnds: "All plans end",
     daysLeft: (n: number) => `${n} day${n === 1 ? "" : "s"} left`,
+    hoursLeft: (n: number) => `${n} hour${n === 1 ? "" : "s"} left`,
     usedLabel: "Plan time used",
     used: (percent: number) => `${percent}% of the plan time used`,
     next: "Up next",
     nextText: (name: string, start: string, end: string) => `${name}, from ${start} to ${end}`,
-    graceTitle: "Your plan has ended",
-    graceText: (days: number, date: string) =>
-      `You can keep using this plan during a ${days}-day grace period, until ${date}. After that the plan stops and your account goes back to Free. If you renew now, the new time counts from the day the plan ended.`,
-    graceLabel: "Grace period used",
-    graceLeft: (n: number) => `${n} grace day${n === 1 ? "" : "s"} left`,
-    cancelledTitle: "Subscription cancelled",
-    cancelledText: (date: string) => `Your plan keeps running until ${date}, then ends with no grace period.`,
+    endNote: "Plans never renew automatically. When a plan ends, your account goes straight back to Free.",
     renew: "Renew plan",
     freeText: "You are on the Free plan.",
     seePlans: "See plans",
@@ -96,7 +88,7 @@ const COPY = {
   },
 };
 
-const PHASE_TONES: Record<PlanPhase, BadgeTone> = { free: "neutral", active: "success", grace: "warning" };
+const PHASE_TONES: Record<PlanPhase, BadgeTone> = { free: "neutral", active: "success" };
 const OUTCOME_TONES: Record<PaymentOutcome, BadgeTone> = { approved: "success", declined: "danger", pending: "warning" };
 
 export async function generateMetadata() {
@@ -108,7 +100,7 @@ export default async function PlanStatusPage() {
   const { data: auth } = await supabase.auth.getUser();
   const userId = auth.user?.id ?? "";
   const [{ data: planRows }, active, { data: orderRows }] = await Promise.all([
-    supabase.from("plans").select("id, name, price_idr, duration_days").order("price_idr", { ascending: true }),
+    supabase.from("plans").select(PLAN_COLUMNS).eq("active", true).order("tier", { ascending: true }),
     loadActivePlan(supabase, userId),
     supabase
       .from("payment_orders")
@@ -126,8 +118,8 @@ export default async function PlanStatusPage() {
   );
   const status = planStatus(active);
   const plan = findPlan(plans, status.planId);
-  const name = (id: string) => findPlan(plans, id)?.name ?? id;
-  const date = (iso: string | null) => formatPlanDate(iso, locale) ?? "–";
+  const name = (id: string) => planName(plans, id, locale);
+  const date = (iso: string | null) => (iso ? `${formatPlanTime(iso, locale)} WIB` : "–");
   const orders = (orderRows ?? []) as PaymentOrder[];
   const orderDate = new Intl.DateTimeFormat(t.dateLocale, {
     day: "numeric",
@@ -137,7 +129,6 @@ export default async function PlanStatusPage() {
     minute: "2-digit",
     timeZone: "Asia/Jakarta",
   });
-  const cancellable = status.phase === "active" && !status.cancelled && status.graceDays > 0 && status.chainEndsAt;
 
   return (
     <div className="flex flex-col gap-10">
@@ -150,7 +141,7 @@ export default async function PlanStatusPage() {
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex flex-col gap-1">
             <p className="text-label text-ink-secondary">{t.current}</p>
-            <h2 className="text-h2">{plan?.name ?? status.planId}</h2>
+            <h2 className="text-h2">{name(status.planId)}</h2>
           </div>
           <Badge tone={PHASE_TONES[status.phase]}>{t.phases[status.phase]}</Badge>
         </div>
@@ -189,7 +180,9 @@ export default async function PlanStatusPage() {
             <div className="flex flex-col gap-2">
               <div className="text-body-sm flex flex-wrap items-baseline justify-between gap-2">
                 <span className="font-semibold">{t.used(Math.round(status.usedFraction * 100))}</span>
-                <span className="text-ink-secondary">{t.daysLeft(status.daysLeft)}</span>
+                <span className="text-ink-secondary">
+                  {status.hoursLeft <= 24 ? t.hoursLeft(status.hoursLeft) : t.daysLeft(status.daysLeft)}
+                </span>
               </div>
               <ProgressBar label={t.usedLabel} value={status.usedFraction} />
             </div>
@@ -205,36 +198,25 @@ export default async function PlanStatusPage() {
               </div>
             )}
 
-            {status.phase === "grace" && status.graceEndsAt && (
-              <div role="status" className="flex flex-col gap-3 border-l-2 border-warning-fill bg-surface-card px-4 py-4">
-                <p className="text-body font-semibold">{t.graceTitle}</p>
-                <p className="text-body-sm text-ink-secondary">{t.graceText(status.graceDays, date(status.graceEndsAt))}</p>
-                <div className="flex flex-col gap-2">
-                  <span className="text-body-sm">{t.graceLeft(status.graceDaysLeft)}</span>
-                  <ProgressBar label={t.graceLabel} value={status.graceUsedFraction} tone="warning" />
-                </div>
-              </div>
-            )}
-
-            {status.cancelled && (
-              <div role="status" className="flex flex-col gap-1 border-l-2 border-border-strong px-4 py-2">
-                <p className="text-body font-semibold">{t.cancelledTitle}</p>
-                <p className="text-body-sm text-ink-secondary">{t.cancelledText(date(status.chainEndsAt))}</p>
-              </div>
-            )}
+            <p className="text-body-sm text-ink-secondary">{t.endNote}</p>
 
             <div className="flex flex-wrap items-center gap-4">
-              <Link href={`/plans/checkout?plan=${status.planId}`} className={buttonVariants()}>
+              <Link href={isPaidPlanId(status.planId) ? `/plans/checkout?plan=${status.planId}` : "/plans"} className={buttonVariants()}>
                 {t.renew}
               </Link>
               <Link href="/plans" className={buttonVariants({ variant: "link", size: "text" })}>
                 {t.seePlans}
               </Link>
             </div>
-            {cancellable && <CancelSubscription endsAt={status.chainEndsAt!} />}
           </>
         )}
       </section>
+
+      {active.usage && (
+        <div className="border-t border-border-default pt-6">
+          <PlanUsageSummary usage={active.usage} locale={locale} />
+        </div>
+      )}
 
       <section className="flex flex-col gap-4 border-t border-border-default pt-6">
         <h2 className="text-h2">{t.history}</h2>

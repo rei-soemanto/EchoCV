@@ -74,7 +74,7 @@ describe("data model migrations", () => {
       `select relname, relrowsecurity from pg_class
        where relnamespace = 'public'::regnamespace and relkind = 'r'`,
     );
-    expect(rows.length).toBe(16);
+    expect(rows.length).toBe(17);
     expect(rows.every((row) => row.relrowsecurity)).toBe(true);
   });
 
@@ -123,7 +123,7 @@ describe("retention settings", () => {
 });
 
 describe("plans and payments", () => {
-  const order = (id: string, userId: string, planId = "sprint", amount = 15000) =>
+  const order = (id: string, userId: string, planId = "flash", amount = 9900) =>
     db.query("insert into public.payment_orders (id, user_id, plan_id, amount_idr) values ($1, $2, $3, $4)", [id, userId, planId, amount]);
   const subscription = (userId: string) =>
     db.query<{ plan_id: string; days: number }>(
@@ -142,7 +142,8 @@ describe("plans and payments", () => {
     if (reset) await db.exec("truncate public.subscription_periods, public.subscriptions;");
     await db.query(
       `insert into public.subscriptions (user_id, plan_id, starts_at, ends_at)
-       values ($1, $2, now() + make_interval(days => $3), now() + make_interval(days => $4))`,
+       values ($1, $2, now() + make_interval(days => $3), now() + make_interval(days => $4))
+       on conflict (user_id) do update set ends_at = excluded.ends_at`,
       [userId, planId, startDays, endDays],
     );
     await db.query(
@@ -151,22 +152,39 @@ describe("plans and payments", () => {
       [userId, planId, startDays, endDays],
     );
   };
+  const pay = async (id: string, planId: string, amount: number) => {
+    await order(id, alice, planId, amount);
+    await db.query("select public.complete_payment($1, null)", [id]);
+  };
 
   beforeEach(async () => {
     await db.exec("truncate public.subscription_periods, public.payment_orders, public.subscriptions;");
   });
 
-  it("lets anyone read the three paid plans but nobody change them", async () => {
+  it("lets anyone read the five plans and their session limits but nobody change them", async () => {
     const seen = await asUser(alice, () =>
-      db.query<{ id: string; price_idr: number; duration_days: number }>("select id, price_idr, duration_days from public.plans order by price_idr"),
+      db.query("select id, price_idr, duration_days, tier, live_sessions, upload_sessions from public.plans where active order by price_idr"),
     );
     expect(seen.rows).toEqual([
-      { id: "sprint", price_idr: 15000, duration_days: 7 },
-      { id: "premium", price_idr: 29000, duration_days: 30 },
-      { id: "yearly", price_idr: 299000, duration_days: 365 },
+      { id: "free", price_idr: 0, duration_days: 30, tier: 0, live_sessions: 3, upload_sessions: 0 },
+      { id: "flash", price_idr: 9900, duration_days: 1, tier: 1, live_sessions: 5, upload_sessions: 1 },
+      { id: "live", price_idr: 19900, duration_days: 30, tier: 2, live_sessions: 15, upload_sessions: 0 },
+      { id: "pro", price_idr: 39900, duration_days: 30, tier: 3, live_sessions: 20, upload_sessions: 5 },
+      { id: "pro_yearly", price_idr: 449000, duration_days: 365, tier: 4, live_sessions: 20, upload_sessions: 5 },
     ]);
     const changed = await asUser(alice, () => db.query("update public.plans set price_idr = 1 returning id"));
     expect(changed.rows).toEqual([]);
+  });
+
+  it("retires the old plans but keeps them for payment history, with the limits of the nearest new plan", async () => {
+    const { rows } = await db.query("select id, active, grace_days, tier, live_sessions, upload_sessions from public.plans where not active order by price_idr");
+    expect(rows).toEqual([
+      { id: "sprint", active: false, grace_days: 0, tier: 2, live_sessions: 15, upload_sessions: 0 },
+      { id: "premium", active: false, grace_days: 0, tier: 3, live_sessions: 20, upload_sessions: 5 },
+      { id: "yearly", active: false, grace_days: 0, tier: 4, live_sessions: 20, upload_sessions: 5 },
+    ]);
+    const { rows: functions } = await db.query("select proname from pg_proc where proname = 'cancel_subscription'");
+    expect(functions).toEqual([]);
   });
 
   it("shows a user only their own orders and subscription, and lets them write neither", async () => {
@@ -178,7 +196,7 @@ describe("plans and payments", () => {
     const subs = await asUser(alice, () => db.query("select user_id from public.subscriptions"));
     expect(subs.rows).toEqual([]);
     await expect(
-      asUser(alice, () => db.query("insert into public.payment_orders (id, user_id, plan_id, amount_idr) values ('x', $1, 'sprint', 1)", [alice])),
+      asUser(alice, () => db.query("insert into public.payment_orders (id, user_id, plan_id, amount_idr) values ('x', $1, 'flash', 1)", [alice])),
     ).rejects.toThrow(/row-level security/);
     const paid = await asUser(alice, () => db.query("update public.payment_orders set status = 'paid' returning id"));
     expect(paid.rows).toEqual([]);
@@ -189,94 +207,161 @@ describe("plans and payments", () => {
     const first = await db.query<{ ok: boolean }>("select public.complete_payment('o1', 't1') as ok");
     const second = await db.query<{ ok: boolean }>("select public.complete_payment('o1', 't1') as ok");
     expect([first.rows[0].ok, second.rows[0].ok]).toEqual([true, false]);
-    expect((await subscription(alice)).rows).toEqual([{ plan_id: "sprint", days: 7 }]);
+    expect((await subscription(alice)).rows).toEqual([{ plan_id: "flash", days: 1 }]);
   });
 
-  it("queues a purchase made while a plan is running after that plan", async () => {
-    await order("o1", alice);
-    await order("o2", alice, "premium", 29000);
-    await db.query("select public.complete_payment('o1', null)");
-    await db.query("select public.complete_payment('o2', null)");
-    expect((await subscription(alice)).rows).toEqual([{ plan_id: "premium", days: 37 }]);
+  it("queues the same plan after the running one", async () => {
+    await pay("o1", "live", 19900);
+    await pay("o2", "live", 19900);
     expect((await periods(alice)).rows).toEqual([
-      { plan_id: "sprint", starts: 0, ends: 7 },
-      { plan_id: "premium", starts: 7, ends: 37 },
+      { plan_id: "live", starts: 0, ends: 30 },
+      { plan_id: "live", starts: 30, ends: 60 },
+    ]);
+    expect((await subscription(alice)).rows).toEqual([{ plan_id: "live", days: 60 }]);
+  });
+
+  it("queues a lower plan after the running one", async () => {
+    await chain(alice, "pro", -5, 25);
+    await pay("o1", "live", 19900);
+    expect((await periods(alice)).rows).toEqual([
+      { plan_id: "pro", starts: -5, ends: 25 },
+      { plan_id: "live", starts: 25, ends: 55 },
     ]);
   });
 
-  it("gives only Premium and Yearly a 7-day grace period", async () => {
-    const { rows } = await db.query<{ id: string; grace_days: number }>("select id, grace_days from public.plans order by price_idr");
-    expect(rows).toEqual([
-      { id: "sprint", grace_days: 0 },
-      { id: "premium", grace_days: 7 },
-      { id: "yearly", grace_days: 7 },
+  it("starts a higher plan now and drops the rest of the running plan", async () => {
+    await chain(alice, "live", -10, 20);
+    await pay("o1", "pro", 39900);
+    expect((await periods(alice)).rows).toEqual([
+      { plan_id: "live", starts: -10, ends: 0 },
+      { plan_id: "pro", starts: 0, ends: 30 },
+    ]);
+    expect((await subscription(alice)).rows).toEqual([{ plan_id: "pro", days: 30 }]);
+  });
+
+  it("moves plans already queued to after the upgrade", async () => {
+    await chain(alice, "live", -10, 20);
+    await chain(alice, "live", 20, 50, false);
+    await pay("o1", "pro_yearly", 449000);
+    expect((await periods(alice)).rows).toEqual([
+      { plan_id: "live", starts: -10, ends: 0 },
+      { plan_id: "pro_yearly", starts: 0, ends: 365 },
+      { plan_id: "live", starts: 365, ends: 395 },
     ]);
   });
 
-  it("counts a renewal during the grace period from the old due date", async () => {
-    await chain(alice, "premium", -33, -3);
-    await order("o1", alice, "yearly", 299000);
-    await db.query("select public.complete_payment('o1', null)");
-    expect((await periods(alice)).rows.at(-1)).toEqual({ plan_id: "yearly", starts: -3, ends: 362 });
-  });
-
-  it("starts Sprint Pass bought during a grace period on the payment day", async () => {
-    await chain(alice, "premium", -33, -3);
-    await order("o1", alice);
-    await db.query("select public.complete_payment('o1', null)");
-    expect((await periods(alice)).rows.at(-1)).toEqual({ plan_id: "sprint", starts: 0, ends: 7 });
-  });
-
-  it("starts from the payment day once Sprint Pass or the grace period has ended", async () => {
-    await chain(alice, "sprint", -8, -1);
-    await order("o1", alice, "premium", 29000);
-    await db.query("select public.complete_payment('o1', null)");
-    expect((await periods(alice)).rows.at(-1)).toEqual({ plan_id: "premium", starts: 0, ends: 30 });
-    await chain(alice, "premium", -40, -10);
-    await order("o2", alice, "premium", 29000);
-    await db.query("select public.complete_payment('o2', null)");
-    expect((await periods(alice)).rows.at(-1)).toEqual({ plan_id: "premium", starts: 0, ends: 30 });
-  });
-
-  it("lets a user cancel a running Premium or Yearly plan once, without a grace period afterwards", async () => {
-    await chain(alice, "premium", -10, 20);
-    const first = await asUser(alice, () => db.query<{ ends: string | null }>("select public.cancel_subscription() as ends"));
-    const again = await asUser(alice, () => db.query<{ ends: string | null }>("select public.cancel_subscription() as ends"));
-    expect(first.rows[0].ends).not.toBeNull();
-    expect(again.rows[0].ends).toBeNull();
-    await db.exec(`update public.subscriptions set ends_at = now() - interval '2 days'`);
-    await order("o1", alice, "premium", 29000);
-    await db.query("select public.complete_payment('o1', null)");
-    expect((await periods(alice)).rows.at(-1)).toEqual({ plan_id: "premium", starts: 0, ends: 30 });
-  });
-
-  it("brings the grace period back when a cancelled user buys again", async () => {
-    await chain(alice, "premium", -10, 20);
-    await asUser(alice, () => db.query("select public.cancel_subscription()"));
-    await order("o1", alice, "yearly", 299000);
-    await db.query("select public.complete_payment('o1', null)");
-    const { rows } = await db.query<{ cancelled: boolean }>("select cancelled_at is not null as cancelled from public.subscriptions");
-    expect(rows).toEqual([{ cancelled: false }]);
-    expect((await periods(alice)).rows.at(-1)).toEqual({ plan_id: "yearly", starts: 20, ends: 385 });
-  });
-
-  it("does not cancel Sprint Pass or a plan already in its grace period", async () => {
-    await chain(alice, "sprint", -2, 5);
-    expect((await asUser(alice, () => db.query<{ ends: string | null }>("select public.cancel_subscription() as ends"))).rows[0].ends).toBeNull();
-    await chain(alice, "premium", -33, -3);
-    expect((await asUser(alice, () => db.query<{ ends: string | null }>("select public.cancel_subscription() as ends"))).rows[0].ends).toBeNull();
+  it("starts on the payment day once the last plan has ended, with no grace period", async () => {
+    await chain(alice, "pro", -33, -3);
+    await pay("o1", "live", 19900);
+    expect((await periods(alice)).rows.at(-1)).toEqual({ plan_id: "live", starts: 0, ends: 30 });
   });
 
   it("shows a user only their own plan periods", async () => {
-    await chain(alice, "premium", -10, 20);
-    await chain(bob, "sprint", -1, 6, false);
+    await chain(alice, "pro", -10, 20);
+    await chain(bob, "flash", 0, 1, false);
     const seen = await asUser(alice, () => db.query<{ plan_id: string }>("select plan_id from public.subscription_periods"));
-    expect(seen.rows).toEqual([{ plan_id: "premium" }]);
+    expect(seen.rows).toEqual([{ plan_id: "pro" }]);
   });
 
   it("does not let signed-in users run the activation themselves", async () => {
     await order("o1", alice);
     await expect(asUser(alice, () => db.query("select public.complete_payment('o1', null)"))).rejects.toThrow(/permission denied/);
+  });
+});
+
+describe("plan usage", () => {
+  const start = (userId: string, mode: "live" | "upload" = "live") =>
+    asUser(userId, () =>
+      db.query<{ id: string }>(
+        `insert into public.practice_sessions (user_id, job_field, role, level, language, question_set, mode)
+         values ($1, 'IT', 'Backend developer', 'fresh_graduate', 'id', 'general', $2) returning id`,
+        [userId, mode],
+      ),
+    ).then((result) => result.rows[0].id);
+  const usage = (userId: string) =>
+    asUser(userId, () =>
+      db.query<{ current_plan: string; live_limit: number; upload_limit: number; live_used: number; upload_used: number }>(
+        "select current_plan, live_limit, upload_limit, live_used, upload_used from public.my_plan_usage()",
+      ),
+    ).then((result) => result.rows[0]);
+  const plan = async (planId: string, startDays: number, endDays: number) => {
+    await db.query(
+      `insert into public.subscription_periods (user_id, plan_id, starts_at, ends_at)
+       values ($1, $2, now() + make_interval(days => $3), now() + make_interval(days => $4))`,
+      [alice, planId, startDays, endDays],
+    );
+  };
+  const used = async (mode: "live" | "upload", daysAgo: number) => {
+    await db.query(
+      "insert into public.session_usage (user_id, mode, created_at) values ($1, $2, now() - make_interval(days => $3))",
+      [alice, mode, daysAgo],
+    );
+  };
+
+  beforeEach(async () => {
+    await db.exec("truncate public.subscription_periods, public.subscriptions, public.session_usage;");
+  });
+
+  it("gives a free user 3 Live sessions a month and no Upload sessions", async () => {
+    for (let i = 0; i < 3; i += 1) await start(alice);
+    await expect(start(alice)).rejects.toThrow(/session_limit_reached/);
+    await expect(start(alice, "upload")).rejects.toThrow(/session_limit_reached/);
+    expect(await usage(alice)).toEqual({ current_plan: "free", live_limit: 3, upload_limit: 0, live_used: 3, upload_used: 0 });
+  });
+
+  it("keeps a session counted after the user deletes it", async () => {
+    const id = await start(alice);
+    await asUser(alice, () => db.query("delete from public.practice_sessions where id = $1", [id]));
+    expect((await usage(alice)).live_used).toBe(1);
+    const writes = await asUser(alice, () => db.query("delete from public.session_usage returning id"));
+    expect(writes.rows).toEqual([]);
+  });
+
+  it("counts Live and Upload separately on a paid plan", async () => {
+    await plan("flash", 0, 1);
+    await start(alice, "upload");
+    await expect(start(alice, "upload")).rejects.toThrow(/session_limit_reached/);
+    await start(alice);
+    expect(await usage(alice)).toEqual({ current_plan: "flash", live_limit: 5, upload_limit: 1, live_used: 1, upload_used: 1 });
+  });
+
+  it("gives Pro Yearly a fresh allowance every 30 days from its start", async () => {
+    await plan("pro_yearly", -35, 330);
+    await used("upload", 10);
+    await used("upload", 4);
+    expect(await usage(alice)).toEqual({ current_plan: "pro_yearly", live_limit: 20, upload_limit: 5, live_used: 0, upload_used: 1 });
+  });
+
+  it("starts an upgrade with a fresh allowance", async () => {
+    await plan("live", -10, -1);
+    await used("live", 5);
+    await plan("pro", -1, 29);
+    expect((await usage(alice)).live_used).toBe(0);
+  });
+
+  it("gives an old Premium plan the Pro limits", async () => {
+    await plan("premium", -3, 27);
+    expect(await usage(alice)).toMatchObject({ current_plan: "premium", live_limit: 20, upload_limit: 5 });
+  });
+
+  it("gives back a session that never got its questions, but not one that did", async () => {
+    const empty = await start(alice);
+    const ready = await start(alice);
+    await db.query(
+      `insert into public.session_questions (session_id, user_id, position, question_id, question_text)
+       values ($1, $2, 0, 'q1', 'Tell me about yourself')`,
+      [ready, alice],
+    );
+    const discard = (id: string) =>
+      asUser(alice, () => db.query<{ ok: boolean }>("select public.discard_new_session($1) as ok", [id])).then((r) => r.rows[0].ok);
+    expect(await discard(ready)).toBe(false);
+    expect(await discard(empty)).toBe(true);
+    expect((await usage(alice)).live_used).toBe(1);
+    expect(await asUser(bob, () => db.query<{ ok: boolean }>("select public.discard_new_session($1) as ok", [ready]).then((r) => r.rows[0].ok))).toBe(false);
+  });
+
+  it("does not let users read someone else's plan window", async () => {
+    await expect(asUser(alice, () => db.query("select * from public.plan_window($1, now())", [bob]))).rejects.toThrow(/permission denied/);
   });
 });
 

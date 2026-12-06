@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { Bubble, Sparkle, StarBurst } from "@/components/landing/stickers";
 import { Wordmark } from "@/components/brand-mark";
 import { LocaleToggle } from "@/components/locale-toggle";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { afterSignIn } from "@/lib/auth";
 import { getLocale } from "@/lib/i18n/server";
 import { safeNextPath } from "@/lib/supabase/proxy";
@@ -79,7 +80,10 @@ export default async function SignInPage(props: PageProps<"/sign-in">) {
         </div>
       </div>
       <main className="relative flex flex-1 justify-center overflow-x-clip px-4 pt-20 pb-12 lg:items-center">
-        <LocaleToggle className="absolute top-4 right-4 md:right-12" />
+        <div className="absolute top-4 right-4 flex items-center gap-2 md:right-12">
+          <ThemeToggle />
+          <LocaleToggle />
+        </div>
         <SignInForm next={next} failed={params.auth_error !== undefined} />
       </main>
     </div>

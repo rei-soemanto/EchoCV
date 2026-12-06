@@ -1,4 +1,6 @@
-import { parseSessionRequest, pickQuestions } from "@/lib/db/sessions";
+import { generateRoleQuestions } from "@/lib/llm/role-questions";
+import { parseSessionRequest, pickQuestions, QUESTIONS_PER_SESSION, usesKnownRole } from "@/lib/db/sessions";
+import { skillsForRole } from "@/lib/practice/role-skills";
 import { createClient } from "@/lib/supabase/server";
 
 export async function POST(request: Request) {
@@ -6,14 +8,25 @@ export async function POST(request: Request) {
   const parsed = parseSessionRequest(body);
   if (!parsed.ok) return Response.json({ error: parsed.error }, { status: 400 });
 
-  const questions = pickQuestions(parsed.value);
-  if (questions.length === 0) {
-    return Response.json({ error: "No questions match this role, level and question set." }, { status: 422 });
-  }
-
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) return Response.json({ error: "Sign in first." }, { status: 401 });
+
+  const wanted = parsed.value;
+  const generated =
+    wanted.question_set === "role_specific" && !wanted.quick_start && !usesKnownRole(wanted.role)
+      ? await generateRoleQuestions(
+          wanted.role,
+          wanted.level,
+          wanted.language,
+          skillsForRole(wanted.role),
+          QUESTIONS_PER_SESSION,
+        ).catch(() => null)
+      : null;
+  const questions = generated ?? pickQuestions(wanted);
+  if (questions.length === 0) {
+    return Response.json({ error: "No questions match this role, level and question set." }, { status: 422 });
+  }
 
   const { job_field, role, level, language, question_set, mode } = parsed.value;
   const { data: session, error: sessionError } = await supabase

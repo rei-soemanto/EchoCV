@@ -1,6 +1,7 @@
 import authConfig from "@echocv/shared/auth.json";
 
 import { ageOn, MINIMUM_AGE } from "@/lib/age";
+import { evaluatePassword } from "@/lib/password-strength";
 import { defineCopy, type Locale } from "@/lib/i18n/locale";
 
 const COPY = defineCopy({
@@ -9,9 +10,14 @@ const COPY = defineCopy({
     badEmail: "Tulis alamat email yang benar, misalnya nama@email.com.",
     tooMany: "Terlalu banyak permintaan. Tunggu beberapa menit, lalu coba lagi.",
     noGoogle: "Masuk dengan Google belum tersedia. Gunakan email dulu.",
-    badPassword: "Kata sandi harus 8 sampai 128 karakter.",
+    badPassword: "Kata sandi harus 10 sampai 128 karakter.",
+    weakPassword: "Kata sandi belum cukup kuat. Penuhi semua syarat dan capai tingkat Sulit.",
+    notRegistered: "Email ini belum terdaftar. Pilih Daftar untuk membuat akun baru.",
+    alreadyRegistered: "Email ini sudah terdaftar. Pilih Masuk, atau atur ulang kata sandi jika lupa.",
+    noPassword: "Akun ini belum punya kata sandi, misalnya karena dibuat lewat Google. Masuk dengan Google atau pilih Lupa kata sandi.",
+    badRequest: "Permintaan tidak dikenali. Muat ulang halaman, lalu coba lagi.",
     mismatch: "Kedua kata sandi belum sama.",
-    wrongCredentials: "Email atau kata sandi salah. Belum punya kata sandi? Buat atau atur ulang di bawah.",
+    wrongCredentials: "Kata sandi salah. Periksa lagi, atau pilih Lupa kata sandi.",
     notSetUp: "Pengiriman kode lewat email belum disiapkan di server ini.",
     sendFailed: "Kode belum bisa dikirim. Coba lagi sebentar lagi.",
     wrongCode: "Kode itu salah. Periksa email Anda, lalu coba lagi.",
@@ -32,9 +38,14 @@ const COPY = defineCopy({
     badEmail: "Enter a valid email address, for example name@email.com.",
     tooMany: "Too many requests. Wait a few minutes, then try again.",
     noGoogle: "Signing in with Google is not available yet. Use your email for now.",
-    badPassword: "The password needs 8 to 128 characters.",
+    badPassword: "The password needs 10 to 128 characters.",
+    weakPassword: "That password is not strong enough. Meet every requirement and reach the Hard level.",
+    notRegistered: "This email is not registered. Choose Sign up to create a new account.",
+    alreadyRegistered: "This email is already registered. Choose Sign in, or reset the password if you forgot it.",
+    noPassword: "This account has no password yet, for example because it was made with Google. Sign in with Google or choose Forgot password.",
+    badRequest: "That request was not understood. Reload the page, then try again.",
     mismatch: "The two passwords do not match.",
-    wrongCredentials: "Wrong email or password. No password yet? Create or reset it below.",
+    wrongCredentials: "Wrong password. Check it again, or choose Forgot password.",
     notSetUp: "Emailing codes is not set up on this server yet.",
     sendFailed: "The code could not be sent. Try again in a moment.",
     wrongCode: "That code is wrong. Check your email, then try again.",
@@ -59,13 +70,21 @@ export function afterSignIn(next: string) {
   return `${SIGN_UP_PATH}?${new URLSearchParams({ next })}`;
 }
 
-export type AuthResult = { ok: true; url?: string; next?: string } | { ok: false; message: string; restart?: boolean };
+export type AuthResult =
+  | { ok: true; url?: string; next?: string }
+  | { ok: false; message: string; restart?: boolean; code?: string };
 
-export type SignInBy = { provider: "google" } | { email: string; password: string; mode: "password" | "set-password" };
+export type PasswordMode = "password" | "sign-up" | "reset";
+export type SignInBy = { provider: "google" } | { email: string; password: string; mode: PasswordMode };
 
 const PROBLEMS = {
   bad_email: "badEmail",
   bad_password: "badPassword",
+  weak_password: "weakPassword",
+  not_registered: "notRegistered",
+  already_registered: "alreadyRegistered",
+  no_password: "noPassword",
+  bad_request: "badRequest",
   wrong_credentials: "wrongCredentials",
   too_many: "tooMany",
   email_not_set_up: "notSetUp",
@@ -87,7 +106,7 @@ async function postAuth(path: string, body: object, fetcher: typeof fetch, local
   const answer = (await res.json().catch(() => null)) as { url?: string; next?: string; code?: string } | null;
   if (res.ok) return { ok: true, url: answer?.url, next: answer?.next };
   const problem = PROBLEMS[answer?.code as keyof typeof PROBLEMS] ?? "signInFailed";
-  return { ok: false, message: t[problem], ...(answer?.code === "code_expired" ? { restart: true } : {}) };
+  return { ok: false, message: t[problem], code: answer?.code, ...(answer?.code === "code_expired" ? { restart: true } : {}) };
 }
 
 export function signIn(
@@ -100,9 +119,10 @@ export function signIn(
   return postAuth("sign-in", { ...by, remember, locale, next: afterSignIn(next) }, fetcher, locale);
 }
 
-export function newPasswordError(password: string, again: string, locale: Locale = "id"): string | null {
+export function newPasswordError(password: string, again: string, locale: Locale = "id", email = ""): string | null {
   const t = COPY[locale];
-  if (password.length < authConfig.passwordMinLength || password.length > authConfig.passwordMaxLength) return t.badPassword;
+  if (password.length > authConfig.passwordMaxLength) return t.badPassword;
+  if (!evaluatePassword(password, email).acceptable) return t.weakPassword;
   return password === again ? null : t.mismatch;
 }
 

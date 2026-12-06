@@ -12,6 +12,8 @@ import { useLocale } from "@/lib/i18n/client";
 import { defineCopy } from "@/lib/i18n/locale";
 import { METHOD_COPY } from "@/lib/method-copy";
 import { formatPlanTime, sessionsLeft, type PlanUsage, type SessionMode } from "@/lib/plans";
+import { closestRole, ROLE_MAX_LENGTH, normalizeRole } from "@/lib/practice/role";
+import { TextField } from "@/components/ui/text-field";
 import { levelExplanation, questionSetExplanation, roleExplanation } from "@/lib/practice/setup";
 
 const LANGUAGES: Record<string, string> = { id: "Bahasa Indonesia", en: "English" };
@@ -26,6 +28,12 @@ const COPY = defineCopy({
     noQuestions: "Belum ada pertanyaan untuk pilihan ini. Coba set pertanyaan atau tingkat lain.",
     failed: "Sesi belum bisa dibuat. Periksa koneksi internet, lalu coba lagi.",
     role: "Peran yang dilamar",
+    roleHint: "Ketik peran apa pun yang Anda lamar, atau ketuk salah satu saran di bawah.",
+    roleSuggestions: "Saran peran",
+    rolePlaceholder: "Ketik peran, misalnya Frontend developer",
+    roleInvalid: "Tulis 2 sampai 80 huruf atau angka.",
+    roleMatched: (role: string) => `Pertanyaan teknis diambil dari peran terdekat: ${role}.`,
+    roleGeneral: "Peran ini belum punya pertanyaan khusus, jadi pertanyaan teknis yang berlaku untuk banyak peran IT dipakai.",
     level: "Tingkat pengalaman",
     set: "Set pertanyaan",
     setHint: "Pertanyaan disusun sesuai peran dan tingkat Anda.",
@@ -65,6 +73,12 @@ const COPY = defineCopy({
     noQuestions: "There are no questions for this choice yet. Try another question set or level.",
     failed: "The session could not be created. Check your internet connection, then try again.",
     role: "Role you are applying for",
+    roleHint: "Type any role you are applying for, or tap one of the suggestions below.",
+    roleSuggestions: "Suggested roles",
+    rolePlaceholder: "Type a role, for example Frontend developer",
+    roleInvalid: "Write 2 to 80 letters or numbers.",
+    roleMatched: (role: string) => `Technical questions come from the closest role: ${role}.`,
+    roleGeneral: "This role has no dedicated questions yet, so technical questions that apply to many IT roles are used.",
     level: "Experience level",
     set: "Question set",
     setHint: "Questions are picked for your role and level.",
@@ -137,12 +151,14 @@ export function SetupForm({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const set = (field: Field) => (value: string) => setChoices((c) => ({ ...c, [field]: value }));
-  const missing = !choices.role || !choices.level || (!quick && !choices.question_set);
+  const roleText = normalizeRole(choices.role);
+  const matchedRole = closestRole(roleText);
+  const missing = !roleText || !choices.level || (!quick && !choices.question_set);
   const questions = quick ? session.quickStartQuestions : session.questionsPerSession;
   const minutes = Math.ceil((questions * (session.prepSeconds + session.maxAnswerSeconds)) / 60);
-  const selectedRole = roleExplanation(choices.role, locale);
+  const selectedRole = roleExplanation(matchedRole, locale);
   const selectedLevel = levelExplanation(choices.level, locale);
-  const selectedSet = questionSetExplanation(choices.question_set, choices.role, locale);
+  const selectedSet = questionSetExplanation(choices.question_set, matchedRole, locale);
   const mode = (choices.mode === "upload" ? "upload" : "live") as SessionMode;
   const modeBlocked = blocked.includes(mode);
   const until = formatPlanTime(usage?.window_end ?? null, locale) ?? "";
@@ -161,7 +177,7 @@ export function SetupForm({
     const res = await fetch("/api/sessions", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ job_field: "IT", ...choices, quick_start: quick }),
+      body: JSON.stringify({ job_field: "IT", ...choices, role: roleText, quick_start: quick }),
     }).catch(() => null);
     const body = (await res?.json().catch(() => null)) as { id?: string; code?: string } | null;
     if (res?.status === 403 && body?.code === "limit_reached") {
@@ -181,13 +197,40 @@ export function SetupForm({
     <form onSubmit={start} className="flex flex-col gap-16 lg:flex-row">
       <div className="flex min-w-0 flex-1 flex-col gap-8">
         <div className="flex flex-col gap-3">
-          <ChoiceGroup
-            name="role"
+          <TextField
             label={t.role}
-            options={enums.roles.map((r) => [r, roleExplanation(r, locale)?.label ?? r])}
-            value={choices.role}
-            onChange={set("role")}
+            name="role"
+            value={choices.role ?? ""}
+            onChange={(event) => set("role")(event.target.value)}
+            maxLength={ROLE_MAX_LENGTH}
+            autoComplete="off"
+            placeholder={t.rolePlaceholder}
+            hint={t.roleHint}
+            error={choices.role && !roleText ? t.roleInvalid : null}
           />
+          <div role="group" aria-label={t.roleSuggestions} className="flex flex-wrap gap-2">
+            {enums.roles.map((role) => {
+              const chosen = roleText?.toLowerCase() === role.toLowerCase();
+              return (
+                <button
+                  key={role}
+                  type="button"
+                  aria-pressed={chosen}
+                  onClick={() => set("role")(role)}
+                  className={`text-body-sm min-h-9 cursor-pointer rounded-full border-2 border-ink-primary px-3 transition-colors duration-200 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none motion-reduce:transition-none ${
+                    chosen ? "bg-surface-accent text-ink-on-accent" : "bg-surface-card hover:bg-pop-mint"
+                  }`}
+                >
+                  {roleExplanation(role, locale)?.label ?? role}
+                </button>
+              );
+            })}
+          </div>
+          {roleText && (
+            <p className="text-body-sm text-ink-secondary">
+              {matchedRole ? (matchedRole.toLowerCase() === roleText.toLowerCase() ? null : t.roleMatched(matchedRole)) : t.roleGeneral}
+            </p>
+          )}
           {selectedRole && (
             <div className="text-body-sm flex flex-col gap-1 border-l-2 border-border-strong pl-4 text-ink-secondary">
               <p>{selectedRole.description}</p>
@@ -221,7 +264,7 @@ export function SetupForm({
               label={t.set}
               hint={t.setHint}
               options={enums.question_sets.map((q) => {
-                const copy = questionSetExplanation(q, choices.role, locale);
+                const copy = questionSetExplanation(q, matchedRole, locale);
                 return [q, copy?.label ?? q, copy?.description];
               })}
               value={choices.question_set}
@@ -267,7 +310,7 @@ export function SetupForm({
       <aside className="flex flex-col gap-4 self-start border-t border-ink-primary pt-4 lg:sticky lg:top-12 lg:w-[340px]">
         <h2 className="text-h2">{t.summary}</h2>
         <dl className="flex flex-col gap-3">
-          <SummaryItem label={t.summaryRole} value={selectedRole?.label ?? choices.role} empty={t.notChosen} />
+          <SummaryItem label={t.summaryRole} value={roleText ?? undefined} empty={t.notChosen} />
           <SummaryItem label={t.summaryLevel} value={selectedLevel?.label} empty={t.notChosen} />
           <SummaryItem label={t.summarySet} value={quick ? t.quickSet : selectedSet?.label} empty={t.notChosen} />
           <SummaryItem

@@ -60,6 +60,16 @@ export async function storedPasswordHash(db: SupabaseClient, email: string): Pro
   return (data as { password_hash: string } | null)?.password_hash;
 }
 
+export type AccountState = "password" | "no-password" | "none";
+
+export async function accountState(db: SupabaseClient, email: string): Promise<AccountState> {
+  if (await storedPasswordHash(db, email)) return "password";
+  const { error } = await db.auth.admin.generateLink({ type: "recovery", email });
+  if (!error) return "no-password";
+  if (error.status === 404 || (error as { code?: string }).code === "user_not_found") return "none";
+  throw new Error(`Account lookup failed: ${error.message}`);
+}
+
 export async function withinLimit(db: SupabaseClient, key: string, max: number, windowSeconds = WINDOW_SECONDS) {
   const bucket = sha256(key);
   const since = secondsAgo(windowSeconds);

@@ -1,5 +1,6 @@
 import session from "@echocv/shared/session.json";
 import bank from "../../../../shared/questions/bank.json";
+import { closestRole, normalizeRole } from "@/lib/practice/role";
 
 export type Language = "id" | "en";
 
@@ -33,12 +34,14 @@ export function parseSessionRequest(body: unknown): Result<SessionRequest & { qu
   const quickStart = input.quick_start === true;
   const fields: [string, readonly string[]][] = [
     ["job_field", bank.enums.job_fields],
-    ["role", bank.enums.roles],
     ["level", bank.enums.levels],
     ["language", bank.enums.languages],
     ["mode", MODES],
   ];
   if (!quickStart) fields.push(["question_set", bank.enums.question_sets]);
+
+  const role = normalizeRole(input.role);
+  if (role === null) return { ok: false, error: "role must be 2 to 80 letters, numbers or common punctuation." };
 
   const values: Record<string, string> = {};
   for (const [field, allowed] of fields) {
@@ -53,7 +56,7 @@ export function parseSessionRequest(body: unknown): Result<SessionRequest & { qu
     ok: true,
     value: {
       job_field: values.job_field,
-      role: values.role,
+      role,
       level: values.level,
       language: values.language as Language,
       question_set: quickStart ? quickQuestion!.question_set : values.question_set,
@@ -63,10 +66,16 @@ export function parseSessionRequest(body: unknown): Result<SessionRequest & { qu
   };
 }
 
+export function usesKnownRole(role: string): boolean {
+  return bank.enums.roles.some((known) => known.toLowerCase() === role.trim().toLowerCase());
+}
+
 export function pickQuestions(
   request: SessionRequest & { quick_start: boolean },
   random: () => number = Math.random,
 ): PickedQuestion[] {
+  const matched = closestRole(request.role);
+  const crossRole = (question: (typeof bank.questions)[number]) => question.roles.length >= 4;
   const matches = request.quick_start
     ? bank.questions.filter((question) => question.tags.includes("quick_start"))
     : bank.questions.filter(
@@ -74,7 +83,8 @@ export function pickQuestions(
           question.job_field === request.job_field &&
           question.question_set === request.question_set &&
           question.levels.includes(request.level) &&
-          (question.roles.includes("all") || question.roles.includes(request.role)),
+          (question.roles.includes("all") ||
+            (matched ? question.roles.includes(matched) : crossRole(question))),
       );
   const shuffled = [...matches];
   for (let i = shuffled.length - 1; i > 0; i--) {

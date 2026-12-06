@@ -1,0 +1,601 @@
+{
+  "source": "kalibrr.com public job postings",
+  "scraped_on": "2026-12-06",
+  "roles": {
+    "software engineer": {
+      "postings": 8,
+      "skills": [
+        {
+          "skill": "javascript",
+          "share": 0.5
+        },
+        {
+          "skill": "communication",
+          "share": 0.5
+        },
+        {
+          "skill": "python",
+          "share": 0.38
+        },
+        {
+          "skill": "ci/cd",
+          "share": 0.38
+        },
+        {
+          "skill": "node.js",
+          "share": 0.25
+        },
+        {
+          "skill": "debugging",
+          "share": 0.25
+        },
+        {
+          "skill": "html",
+          "share": 0.25
+        },
+        {
+          "skill": "css",
+          "share": 0.25
+        },
+        {
+          "skill": "git",
+          "share": 0.25
+        },
+        {
+          "skill": "postgresql",
+          "share": 0.25
+        },
+        {
+          "skill": "agile",
+          "share": 0.25
+        },
+        {
+          "skill": "scrum",
+          "share": 0.25
+        }
+      ]
+    },
+    "backend developer": {
+      "postings": 8,
+      "skills": [
+        {
+          "skill": "sql",
+          "share": 0.75
+        },
+        {
+          "skill": "java",
+          "share": 0.5
+        },
+        {
+          "skill": "php",
+          "share": 0.5
+        },
+        {
+          "skill": "nosql",
+          "share": 0.5
+        },
+        {
+          "skill": "agile",
+          "share": 0.5
+        },
+        {
+          "skill": "communication",
+          "share": 0.5
+        },
+        {
+          "skill": "docker",
+          "share": 0.38
+        },
+        {
+          "skill": "redis",
+          "share": 0.38
+        },
+        {
+          "skill": "rest api",
+          "share": 0.38
+        },
+        {
+          "skill": "javascript",
+          "share": 0.25
+        },
+        {
+          "skill": "c#",
+          "share": 0.25
+        },
+        {
+          "skill": "react",
+          "share": 0.25
+        }
+      ]
+    },
+    "frontend developer": {
+      "postings": 8,
+      "skills": [
+        {
+          "skill": "javascript",
+          "share": 0.62
+        },
+        {
+          "skill": "java",
+          "share": 0.62
+        },
+        {
+          "skill": "sql",
+          "share": 0.62
+        },
+        {
+          "skill": "react",
+          "share": 0.5
+        },
+        {
+          "skill": "typescript",
+          "share": 0.38
+        },
+        {
+          "skill": "git",
+          "share": 0.38
+        },
+        {
+          "skill": "next.js",
+          "share": 0.25
+        },
+        {
+          "skill": "rest api",
+          "share": 0.25
+        },
+        {
+          "skill": "android",
+          "share": 0.25
+        },
+        {
+          "skill": "kotlin",
+          "share": 0.25
+        },
+        {
+          "skill": "angular",
+          "share": 0.25
+        },
+        {
+          "skill": "python",
+          "share": 0.25
+        }
+      ]
+    },
+    "fullstack developer": {
+      "postings": 8,
+      "skills": [
+        {
+          "skill": "java",
+          "share": 0.5
+        },
+        {
+          "skill": "react",
+          "share": 0.5
+        },
+        {
+          "skill": "microservices",
+          "share": 0.5
+        },
+        {
+          "skill": "angular",
+          "share": 0.5
+        },
+        {
+          "skill": "javascript",
+          "share": 0.38
+        },
+        {
+          "skill": "debugging",
+          "share": 0.38
+        },
+        {
+          "skill": "communication",
+          "share": 0.38
+        },
+        {
+          "skill": "sql",
+          "share": 0.38
+        },
+        {
+          "skill": "docker",
+          "share": 0.38
+        },
+        {
+          "skill": "python",
+          "share": 0.25
+        },
+        {
+          "skill": "typescript",
+          "share": 0.25
+        },
+        {
+          "skill": "next.js",
+          "share": 0.25
+        }
+      ]
+    },
+    "mobile developer": {
+      "postings": 8,
+      "skills": [
+        {
+          "skill": "react",
+          "share": 0.5
+        },
+        {
+          "skill": "java",
+          "share": 0.5
+        },
+        {
+          "skill": "sql",
+          "share": 0.5
+        },
+        {
+          "skill": "flutter",
+          "share": 0.38
+        },
+        {
+          "skill": "javascript",
+          "share": 0.38
+        },
+        {
+          "skill": "dart",
+          "share": 0.25
+        },
+        {
+          "skill": "react native",
+          "share": 0.25
+        },
+        {
+          "skill": "android",
+          "share": 0.25
+        },
+        {
+          "skill": "agile",
+          "share": 0.25
+        },
+        {
+          "skill": "networking",
+          "share": 0.25
+        },
+        {
+          "skill": "git",
+          "share": 0.25
+        },
+        {
+          "skill": "python",
+          "share": 0.25
+        }
+      ]
+    },
+    "qa engineer": {
+      "postings": 8,
+      "skills": [
+        {
+          "skill": "selenium",
+          "share": 0.5
+        },
+        {
+          "skill": "communication",
+          "share": 0.5
+        },
+        {
+          "skill": "cypress",
+          "share": 0.5
+        },
+        {
+          "skill": "api testing",
+          "share": 0.5
+        },
+        {
+          "skill": "test automation",
+          "share": 0.38
+        },
+        {
+          "skill": "sql",
+          "share": 0.38
+        },
+        {
+          "skill": "jira",
+          "share": 0.38
+        },
+        {
+          "skill": "python",
+          "share": 0.25
+        },
+        {
+          "skill": "javascript",
+          "share": 0.25
+        },
+        {
+          "skill": "agile",
+          "share": 0.25
+        },
+        {
+          "skill": "scrum",
+          "share": 0.25
+        }
+      ]
+    },
+    "data analyst": {
+      "postings": 8,
+      "skills": [
+        {
+          "skill": "excel",
+          "share": 0.5
+        },
+        {
+          "skill": "power bi",
+          "share": 0.38
+        },
+        {
+          "skill": "sql",
+          "share": 0.38
+        },
+        {
+          "skill": "python",
+          "share": 0.25
+        },
+        {
+          "skill": "tableau",
+          "share": 0.25
+        }
+      ]
+    },
+    "data scientist": {
+      "postings": 8,
+      "skills": [
+        {
+          "skill": "sql",
+          "share": 0.62
+        },
+        {
+          "skill": "python",
+          "share": 0.38
+        },
+        {
+          "skill": "machine learning",
+          "share": 0.25
+        },
+        {
+          "skill": "statistics",
+          "share": 0.25
+        },
+        {
+          "skill": "communication",
+          "share": 0.25
+        },
+        {
+          "skill": "excel",
+          "share": 0.25
+        }
+      ]
+    },
+    "ui ux designer": {
+      "postings": 8,
+      "skills": [
+        {
+          "skill": "communication",
+          "share": 0.88
+        },
+        {
+          "skill": "figma",
+          "share": 0.62
+        },
+        {
+          "skill": "android",
+          "share": 0.38
+        },
+        {
+          "skill": "ios",
+          "share": 0.38
+        },
+        {
+          "skill": "html",
+          "share": 0.38
+        },
+        {
+          "skill": "css",
+          "share": 0.38
+        },
+        {
+          "skill": "user research",
+          "share": 0.38
+        },
+        {
+          "skill": "design system",
+          "share": 0.25
+        }
+      ]
+    },
+    "devops engineer": {
+      "postings": 8,
+      "skills": [
+        {
+          "skill": "ci/cd",
+          "share": 0.88
+        },
+        {
+          "skill": "kubernetes",
+          "share": 0.75
+        },
+        {
+          "skill": "docker",
+          "share": 0.62
+        },
+        {
+          "skill": "aws",
+          "share": 0.5
+        },
+        {
+          "skill": "azure",
+          "share": 0.5
+        },
+        {
+          "skill": "linux",
+          "share": 0.38
+        },
+        {
+          "skill": "networking",
+          "share": 0.38
+        },
+        {
+          "skill": "git",
+          "share": 0.38
+        },
+        {
+          "skill": "microservices",
+          "share": 0.25
+        },
+        {
+          "skill": "python",
+          "share": 0.25
+        },
+        {
+          "skill": "gcp",
+          "share": 0.25
+        },
+        {
+          "skill": "terraform",
+          "share": 0.25
+        }
+      ]
+    },
+    "cyber security": {
+      "postings": 8,
+      "skills": [
+        {
+          "skill": "cybersecurity",
+          "share": 0.62
+        },
+        {
+          "skill": "linux",
+          "share": 0.5
+        },
+        {
+          "skill": "penetration testing",
+          "share": 0.5
+        },
+        {
+          "skill": "communication",
+          "share": 0.38
+        },
+        {
+          "skill": "problem solving",
+          "share": 0.25
+        }
+      ]
+    },
+    "product manager": {
+      "postings": 8,
+      "skills": [
+        {
+          "skill": "communication",
+          "share": 0.38
+        },
+        {
+          "skill": "agile",
+          "share": 0.25
+        },
+        {
+          "skill": "user research",
+          "share": 0.25
+        },
+        {
+          "skill": "product management",
+          "share": 0.25
+        },
+        {
+          "skill": "roadmap",
+          "share": 0.25
+        },
+        {
+          "skill": "stakeholder",
+          "share": 0.25
+        },
+        {
+          "skill": "java",
+          "share": 0.25
+        }
+      ]
+    },
+    "business analyst": {
+      "postings": 8,
+      "skills": [
+        {
+          "skill": "communication",
+          "share": 0.5
+        },
+        {
+          "skill": "stakeholder",
+          "share": 0.38
+        },
+        {
+          "skill": "excel",
+          "share": 0.25
+        },
+        {
+          "skill": "agile",
+          "share": 0.25
+        }
+      ]
+    },
+    "system analyst": {
+      "postings": 8,
+      "skills": [
+        {
+          "skill": "agile",
+          "share": 0.5
+        },
+        {
+          "skill": "scrum",
+          "share": 0.5
+        },
+        {
+          "skill": "communication",
+          "share": 0.5
+        },
+        {
+          "skill": "sql",
+          "share": 0.38
+        },
+        {
+          "skill": "ci/cd",
+          "share": 0.38
+        },
+        {
+          "skill": "jira",
+          "share": 0.38
+        },
+        {
+          "skill": "java",
+          "share": 0.38
+        },
+        {
+          "skill": "c#",
+          "share": 0.25
+        },
+        {
+          "skill": "leadership",
+          "share": 0.25
+        },
+        {
+          "skill": "networking",
+          "share": 0.25
+        }
+      ]
+    },
+    "network engineer": {
+      "postings": 8,
+      "skills": [
+        {
+          "skill": "networking",
+          "share": 0.62
+        },
+        {
+          "skill": "communication",
+          "share": 0.38
+        }
+      ]
+    }
+  }
+}

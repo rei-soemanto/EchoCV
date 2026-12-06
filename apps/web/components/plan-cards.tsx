@@ -6,7 +6,7 @@ export function PlanCards({ plans, action }: { plans: Plan[]; action: (plan: Pla
       {plans.map((plan) => (
         <div key={plan.id} className="flex flex-col gap-4">
           <div
-            className={`flex flex-1 flex-col gap-3 border-t py-6 ${plan.featured ? "border-surface-accent bg-surface-accent-subtle px-4" : "border-ink-primary"}`}
+            className={`sheet sheet-lift flex flex-1 flex-col gap-3 p-5 ${plan.featured ? "border-surface-accent bg-surface-accent-subtle ring-2 ring-surface-accent/30" : ""}`}
           >
             <h3 className="text-label text-ink-secondary">{plan.name}</h3>
             <p className="flex flex-wrap items-baseline gap-x-2">

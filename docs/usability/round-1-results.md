@@ -5,7 +5,7 @@ Results and planned improvements from **User Testing Round 1** of the EchoCV MVP
 - **Moderators / Observers:** Jae, Ivan
 - **Test dates:** `5 Dec 2026`
 - **Participants:** `1` completed (`ut01`: `0` earlier prototype testers, `1` new participant)
-- **Mean SUS score:** `95.0` (prototype baseline: **67.3** across 11 users)
+- **SUS score (`n = 1`):** `95.0` (single-participant score only — too small to compare against or claim an improvement over the 11-user prototype baseline of **67.3**)
 - **KAN-87 training opt-ins:** `1` participant (`ut01`; signed form stored separately from recordings per [docs/consent-form.md](../consent-form.md))
 
 ---
@@ -41,7 +41,7 @@ Results and planned improvements from **User Testing Round 1** of the EchoCV MVP
 ## 3. Follow-Up with Earlier Prototype Testers
 
 - No earlier prototype testers participated in this Round 1 submission (`ut01` was a new participant).
-- Comparison is therefore against the prototype baseline (**11 users, SUS 67.3**) documented in [docs/design/final-qa.md](../design/final-qa.md) and [docs/pm/mvp-acceptance-criteria.md](../pm/mvp-acceptance-criteria.md).
+- Because this submission covers only 1 participant (`n = 1`), the `95.0` SUS score is reported as an individual result only and **should not** be quoted as a comparison or improvement over the 11-user prototype baseline (**SUS 67.3**) documented in [docs/design/final-qa.md](../design/final-qa.md) and [docs/pm/mvp-acceptance-criteria.md](../pm/mvp-acceptance-criteria.md).
 
 ---
 

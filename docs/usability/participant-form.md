@@ -27,7 +27,7 @@ Dokumen ini menggabungkan **Formulir Persetujuan (Consent)** dan **Kuesioner Ump
 **Versi formulir:** `v1.0` (mengacu pada [docs/consent-form.md](../consent-form.md))
 
 1. **Tentang sesi ini:** Anda akan mencoba aplikasi latihan wawancara **EchoCV** (`https://echocv-beta.vercel.app`) selama 30–40 menit dan mengisi kuesioner setelahnya. Yang diuji adalah aplikasinya, bukan kemampuan Anda.
-2. **Privasi data:** Di Mode Live, video kamera Anda diproses di perangkat dan tidak dikirim ke server. Di Mode Unggah, video dihapus otomatis setelah analisis selesai. Sesi diberi kode peserta (bukan nama).
+2. **Privasi data:** Di Mode Live, video kamera Anda diproses di perangkat dan tidak dikirim ke server (audio jawaban disimpan 7 hari untuk pemutaran ulang di laporan lalu dihapus, kecuali Anda menyetujui opsi pelatihan/HR). Di Mode Unggah, video disimpan 7 hari untuk pemutaran ulang di laporan lalu dihapus otomatis (BR-05, KAN-80). Sesi diberi kode peserta (bukan nama).
 
 ### Persetujuan Wajib (diperlukan untuk ikut serta)
 

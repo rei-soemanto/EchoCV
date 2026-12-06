@@ -41,5 +41,5 @@ Scale: **1 = Sangat tidak setuju (Strongly disagree)** to **5 = Sangat setuju (S
 2. **Kejelasan penjelasan & istilah:** Apakah penjelasan *"Yang Anda dapatkan"*, alasan analisis gaya bicara, dan penggunaan metode **STAR** mudah dipahami? Ada istilah atau terjemahan (ID/EN) yang terasa aneh atau membingungkan?
 3. **Ruang wawancara & kalibrasi:** Bagaimana pengalamanmu saat kalibrasi 5 detik dan saat menjawab di ruang wawancara (hitungan persiapan, petunjuk langsung/*live hints*, tombol ulangi/lewati)?
 4. **Laporan umpan balik:** Apakah bagian *"Fokus latihan berikutnya"*, meteran tempo, dan penanda waktu membantu kamu tahu apa yang perlu dilatih? Ada informasi yang terasa kurang atau berlebihan?
-5. **Privasi & kenyamanan data:** Seberapa nyaman kamu menggunakan Mode Live (video diproses di perangkat) dan Mode Unggah (video dihapus setelah analisis)? Apakah halaman **Privasi dan data** mudah ditemukan dan dipahami?
+5. **Privasi & kenyamanan data:** Seberapa nyaman kamu menggunakan Mode Live (video diproses di perangkat) dan Mode Unggah (video disimpan 7 hari untuk pemutaran ulang di laporan lalu dihapus)? Apakah halaman **Privasi dan data** mudah ditemukan dan dipahami?
 6. **Perbaikan prioritas:** Jika ada satu hal yang paling perlu diperbaiki sebelum EchoCV dirilis ke lebih banyak mahasiswa, apa itu?

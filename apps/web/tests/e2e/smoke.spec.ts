@@ -7,10 +7,10 @@ test.describe("signed out", () => {
 
   test("landing page sends a signed-out visitor to sign-in, then practice", async ({ page }) => {
     await page.goto("/");
-    await expect(page.getByRole("heading", { level: 1 })).toContainText("Latihan wawancara kerja");
-    await page.getByRole("link", { name: "Mulai latihan gratis" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("Jawab lebih baik");
+    await page.getByRole("link", { name: "Mulai latihan gratis" }).first().click();
     await expect(page).toHaveURL(/\/sign-in\?next=%2Fpractice$/);
-    await expect(page.getByRole("heading", { name: "Masuk atau daftar" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Masuk", exact: true })).toBeVisible();
   });
 
   test("sessions API refuses to create a session without sign-in", async ({ request }) => {

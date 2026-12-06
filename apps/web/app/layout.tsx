@@ -32,6 +32,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang={locale}
+      data-scroll-behavior="smooth"
       className={`${hanken.variable} ${newsreader.variable} ${plexMono.variable} h-full antialiased`}
     >
       <body className="isolate flex min-h-full flex-col">

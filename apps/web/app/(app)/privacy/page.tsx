@@ -8,6 +8,7 @@ import { REMEMBER_COOKIE } from "@/lib/supabase/session-cookie";
 
 import { LanguageSetting } from "./language-setting";
 import { PasswordSetting } from "./password-setting";
+import { ThemeSetting } from "./theme-setting";
 import { PrivacySettings } from "./privacy-settings";
 
 const COPY = {
@@ -91,6 +92,7 @@ export default async function PrivacyPage({ searchParams }: { searchParams: Prom
           <p className="text-body text-ink-secondary">{t.lead}</p>
         </header>
         <LanguageSetting />
+        <ThemeSetting />
         {email && (
           <PasswordSetting
             email={email}

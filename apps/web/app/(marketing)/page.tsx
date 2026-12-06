@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { LocaleToggle } from "@/components/locale-toggle";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { Wordmark } from "@/components/brand-mark";
 import { DocIcon, EyeIcon, FlagIcon, MicIcon } from "@/components/landing/icons";
 import { AnnotatedAnswer } from "@/components/landing/annotated-answer";
@@ -243,6 +244,7 @@ export default async function Home() {
           <a href="#kampus" className="hover:text-ink-primary">{t.campus}</a>
         </nav>
         <div className="flex flex-wrap items-center gap-3 md:gap-4">
+          <ThemeToggle />
           <LocaleToggle saveToProfile={signedIn} />
           <Link href={signedIn ? "/dashboard" : "/sign-in"} className={buttonVariants({ variant: "outline" })}>
             {signedIn ? t.home : t.signIn}
@@ -261,7 +263,7 @@ export default async function Home() {
           <Bubble className="float top-[58%] right-[8%] hidden size-28 [--r:6deg] xl:block" />
           <CvSticker className="float float-b top-[16%] right-[24%] hidden size-24 [--r:-8deg] xl:block" />
           <Squiggle className="spin-slow bottom-[34%] left-[46%] hidden size-24 xl:block" />
-          <p data-hero-fade className="kicker relative border-2 border-ink-primary shadow-[3px_3px_0_0_#1c1b18]">
+          <p data-hero-fade className="kicker relative border-2 border-ink-primary shadow-[3px_3px_0_0_var(--shadow-hard)]">
             <DocIcon className="size-4" />
             {t.kicker}
           </p>
@@ -374,7 +376,7 @@ export default async function Home() {
               const Icon = BENEFIT_ICONS[i % BENEFIT_ICONS.length];
               return (
                 <li key={title} className="row-hover flex items-start gap-5 border-t-2 border-ink-primary py-7 last:border-b-2">
-                  <span className={`grid size-14 shrink-0 place-items-center rounded-xl border-2 border-ink-primary text-ink-primary shadow-[3px_3px_0_0_#1c1b18] ${BENEFIT_COLORS[i % BENEFIT_COLORS.length]}`}>
+                  <span className={`grid size-14 shrink-0 place-items-center rounded-xl border-2 border-ink-primary text-ink-primary shadow-[3px_3px_0_0_var(--shadow-hard)] ${BENEFIT_COLORS[i % BENEFIT_COLORS.length]}`}>
                     <Icon className="size-6" />
                   </span>
                   <div className="flex flex-col gap-1">

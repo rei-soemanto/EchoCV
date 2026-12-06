@@ -7,9 +7,9 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: "border-2 border-ink-primary bg-primary text-primary-foreground shadow-[3px_3px_0_0_#1c1b18] hover:-translate-x-px hover:-translate-y-px hover:shadow-[4px_4px_0_0_#1c1b18] active:translate-x-px active:translate-y-px active:shadow-[1px_1px_0_0_#1c1b18]",
+        default: "border-2 border-ink-primary bg-primary text-primary-foreground shadow-[3px_3px_0_0_var(--shadow-hard)] hover:-translate-x-px hover:-translate-y-px hover:shadow-[4px_4px_0_0_var(--shadow-hard)] active:translate-x-px active:translate-y-px active:shadow-[1px_1px_0_0_var(--shadow-hard)]",
         outline:
-          "border-2 border-ink-primary bg-surface-card text-ink-primary shadow-[3px_3px_0_0_#1c1b18] active:translate-x-px active:translate-y-px active:shadow-[1px_1px_0_0_#1c1b18] hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50",
+          "border-2 border-ink-primary bg-surface-card text-ink-primary shadow-[3px_3px_0_0_var(--shadow-hard)] active:translate-x-px active:translate-y-px active:shadow-[1px_1px_0_0_var(--shadow-hard)] hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground",
         secondary:
           "border-transparent bg-secondary text-secondary-foreground hover:bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_5%)] aria-expanded:bg-secondary aria-expanded:text-secondary-foreground",
         ghost:

@@ -8,6 +8,7 @@ import { cn } from "cn";
 
 import { Wordmark } from "@/components/brand-mark";
 import { LocaleToggle } from "@/components/locale-toggle";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { signOut } from "@/lib/auth";
 import { useCopy } from "@/lib/i18n/client";
 import { defineCopy } from "@/lib/i18n/locale";
@@ -95,7 +96,7 @@ export function AppSidebar({ fullName, email }: { fullName: string; email: strin
       <Link
         href="/practice"
         aria-current={practiceActive ? "page" : undefined}
-        className="flex min-h-12 items-center justify-center gap-2 rounded-lg border-2 border-ink-primary bg-pop-coral px-4 font-semibold text-ink-primary shadow-[3px_3px_0_0_#1c1b18] transition-transform hover:-translate-x-px hover:-translate-y-px active:translate-x-px active:translate-y-px active:shadow-[1px_1px_0_0_#1c1b18]"
+        className="flex min-h-12 items-center justify-center gap-2 rounded-lg border-2 border-ink-primary bg-pop-coral px-4 font-semibold text-ink-primary shadow-[3px_3px_0_0_var(--shadow-hard)] transition-transform hover:-translate-x-px hover:-translate-y-px active:translate-x-px active:translate-y-px active:shadow-[1px_1px_0_0_var(--shadow-hard)]"
       >
         <span aria-hidden="true" className="text-xl leading-none">+</span>
         {t.newPractice}
@@ -114,7 +115,7 @@ export function AppSidebar({ fullName, email }: { fullName: string; email: strin
                       className={cn(
                         "nav-link flex min-h-11 items-center gap-3 rounded-md px-3 whitespace-nowrap",
                         active
-                          ? "text-label bg-pop-mint text-ink-primary shadow-[3px_3px_0_0_#1c1b18] border-2 border-ink-primary"
+                          ? "text-label bg-pop-mint text-ink-primary shadow-[3px_3px_0_0_var(--shadow-hard)] border-2 border-ink-primary"
                           : "text-body-sm opacity-80 hover:bg-ink-inverse/6 hover:opacity-100",
                       )}
                     >
@@ -146,6 +147,7 @@ export function AppSidebar({ fullName, email }: { fullName: string; email: strin
           >
             {t.signOut}
           </button>
+          <ThemeToggle inverse />
           <LocaleToggle saveToProfile inverse />
         </div>
         {signOutFailed && (

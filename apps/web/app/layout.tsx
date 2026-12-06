@@ -4,6 +4,7 @@ import { Hanken_Grotesk, IBM_Plex_Mono, Newsreader } from "next/font/google";
 import { PaperSwirls } from "@/components/paper-swirls";
 import { LocaleProvider } from "@/lib/i18n/client";
 import { getLocale } from "@/lib/i18n/server";
+import { THEME_SCRIPT } from "@/lib/theme";
 import "./globals.css";
 
 const hanken = Hanken_Grotesk({ variable: "--font-hanken", subsets: ["latin"] });
@@ -34,7 +35,11 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       lang={locale}
       data-scroll-behavior="smooth"
       className={`${hanken.variable} ${newsreader.variable} ${plexMono.variable} h-full antialiased`}
+      suppressHydrationWarning
     >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       <body className="isolate flex min-h-full flex-col">
         <PaperSwirls />
         <LocaleProvider locale={locale}>{children}</LocaleProvider>

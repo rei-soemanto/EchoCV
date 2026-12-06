@@ -1,0 +1,9 @@
+{
+  "Backend developer": ["backend", "back end", "server", "api", "java", "golang", "go developer", "node", "nodejs", "php", "laravel", "django", "spring", "python developer", "devops", "sre", "cloud", "database", "dba", "software engineer"],
+  "Frontend developer": ["frontend", "front end", "react", "vue", "angular", "next", "web developer", "web", "javascript", "typescript", "css"],
+  "Fullstack developer": ["fullstack", "full stack", "mern", "mean"],
+  "Mobile developer": ["mobile", "android", "ios", "flutter", "react native", "kotlin", "swift", "app developer"],
+  "QA engineer": ["qa", "quality", "tester", "test engineer", "sdet", "testing", "automation test"],
+  "Data / AI engineer": ["data", "ai", "ml", "machine learning", "deep learning", "analyst", "analytics", "scientist", "bi", "business intelligence", "llm", "nlp", "computer vision"],
+  "UI/UX designer": ["ui", "ux", "designer", "design", "product design", "interaction", "figma", "researcher"]
+}

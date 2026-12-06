@@ -89,7 +89,7 @@ describe("parseSessionRequest", () => {
     ["language", "fr"],
     ["mode", "video"],
     ["question_set", "behavioural"],
-    ["role", "Chef"],
+    ["role", "<b>Chef</b>"],
   ])("rejects %s = %s", (field, value) => {
     expect(parseSessionRequest({ ...valid, [field]: value }).ok).toBe(false);
   });

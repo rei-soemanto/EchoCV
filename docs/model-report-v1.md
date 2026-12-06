@@ -96,7 +96,19 @@ Training data:
 
 ## Filler-aware Whisper on real speech
 
-_Waiting for the corrected transcripts._ The answers and Part A clips are cut at pauses into segments of 25 s or less, drafted with Whisper v0, and each person corrects their own drafts. The real Indonesian filler F1 and WER, and the decision on Whisper v1, will be added here.
+Measured on 100 segments of p01's answers and Part A clips that the speaker corrected by hand into verbatim transcripts, fillers included. The segments run through the same path as the speech service: Silero VAD with the settings in `shared/speech.json`, Whisper v0 (fine-tuned large-v3-turbo, CTranslate2 int8) with the shipped `suppress_tokens.json`, then the filler normaliser.
+
+| Segments | n | Fillers | Filler F1 | Precision | Recall | WER |
+|---|---|---|---|---|---|---|
+| All | 100 | 96 | **0.842** | 0.779 | 0.917 | 0.089 |
+| Indonesian | 69 | 64 | **0.783** | 0.709 | 0.875 | 0.090 |
+| English | 31 | 32 | **0.970** | 0.941 | 1.000 | 0.088 |
+
+Per filler: EEE F1 0.883 (93), HMM F1 0.400 (3). No `um` was spoken in these segments, so it is not measured. Drawn-out fillers such as `eeee` found by the service: 0.
+
+- The service finds about 9 in 10 fillers, and about 8 in 10 of the fillers it reports are real. Precision is lower in Indonesian than in English.
+- The drafts the speaker corrected were also written by Whisper v0, so comparing those drafts with the corrections would only count the corrections. The numbers above come from a separate pass through the service settings instead.
+- Whisper v1 was not trained. One person's corrected answers are too few to fine-tune on without overfitting to one voice, so the app keeps v0.
 
 ## Known gaps
 
@@ -107,4 +119,5 @@ _Waiting for the corrected transcripts._ The answers and Part A clips are cut at
 - **Gaze down** misses people who look down with their eyes but not their head.
 - **The smile threshold follows the strictest training person.** The cap keeps false smiles at 2% or less for every training person, so one person with a high neutral score raises it for everyone.
 - **Clip labels are noisy.** Every frame of a clip gets the clip's label, including frames where the behaviour pauses.
-- **LiteRT (.tflite) export of detector v1 is pending**: run `ml/yolo/export_litert.ipynb` in Colab.
+- **Filler detection is measured on one person.** Only p01's segments are corrected so far; the drafts for the other six people are ready in `ml/data/inhouse/review/` and each person corrects their own.
+- **The browser runs every vision model with ONNX Runtime Web** (WebGPU, with a WASM fallback on a background thread). The LiteRT (.tflite) path planned in the architecture was not needed, so detector v1 has no LiteRT export.

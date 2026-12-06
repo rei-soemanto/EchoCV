@@ -237,7 +237,52 @@ def speech_section() -> list[str]:
             "decision on Whisper v1, will be added here.",
             "",
         ]
-    return [*lines, "```json", json.dumps(m.get("summary", m), indent=2), "```", ""]
+    service = m.get("service")
+    if not service:
+        return [*lines, "```json", json.dumps(m.get("summary", m), indent=2), "```", ""]
+    people = m.get("people", [])
+    groups = [("all", "All"), ("language:id", "Indonesian"), ("language:en", "English")]
+    rows = []
+    for key, label in groups:
+        g = service.get(key)
+        if not g:
+            continue
+        f = g["fillers"]["all"]
+        rows.append(
+            f"| {label} | {g['n']} | {f['support']} | **{_num(f['f1'])}** | "
+            f"{_num(f['precision'])} | {_num(f['recall'])} | {_num(g['wer'])} |"
+        )
+    per_filler = [
+        f"{name} F1 {_num(s['f1'])} ({s['support']})"
+        for name, s in service["all"]["fillers"].items()
+        if name != "all" and s["support"]
+    ]
+    return [
+        *lines,
+        f"Measured on {m['segments']} segments of {', '.join(people)}'s answers and Part A "
+        "clips that the speaker corrected by hand into verbatim transcripts, fillers "
+        "included. The segments run through the same path as the speech service: Silero VAD with "
+        "the settings in `shared/speech.json`, Whisper v0 (fine-tuned large-v3-turbo, "
+        "CTranslate2 int8) with the shipped `suppress_tokens.json`, then the filler "
+        "normaliser.",
+        "",
+        "| Segments | n | Fillers | Filler F1 | Precision | Recall | WER |",
+        "|---|---|---|---|---|---|---|",
+        *rows,
+        "",
+        f"Per filler: {', '.join(per_filler)}. No `um` was spoken in these segments, so it is "
+        f"not measured. Drawn-out fillers such as `eeee` found by the service: "
+        f"{m.get('drawn_out_fillers_in_service', 0)}.",
+        "",
+        "- The service finds about 9 in 10 fillers, and about 8 in 10 of the fillers it "
+        "reports are real. Precision is lower in Indonesian than in English.",
+        "- The drafts the speaker corrected were also written by Whisper v0, so comparing "
+        "those drafts with the corrections would only count the corrections. The numbers "
+        "above come from a separate pass through the service settings instead.",
+        "- Whisper v1 was not trained. One person's corrected answers are too few to fine-tune "
+        "on without overfitting to one voice, so the app keeps v0.",
+        "",
+    ]
 
 
 def main() -> None:
@@ -280,8 +325,12 @@ def main() -> None:
         "score raises it for everyone.",
         "- **Clip labels are noisy.** Every frame of a clip gets the clip's label, including "
         "frames where the behaviour pauses.",
-        "- **LiteRT (.tflite) export of detector v1 is pending**: run "
-        "`ml/yolo/export_litert.ipynb` in Colab.",
+        "- **Filler detection is measured on one person.** Only p01's segments are corrected "
+        "so far; the drafts for the other six people are ready in `ml/data/inhouse/review/` "
+        "and each person corrects their own.",
+        "- **The browser runs every vision model with ONNX Runtime Web** (WebGPU, with a WASM "
+        "fallback on a background thread). The LiteRT (.tflite) path planned in the "
+        "architecture was not needed, so detector v1 has no LiteRT export.",
         "",
     ]
     OUT.write_text("\n".join(lines), encoding="utf-8")

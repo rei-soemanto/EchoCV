@@ -28,7 +28,8 @@ const COPY = defineCopy({
     noQuestions: "Belum ada pertanyaan untuk pilihan ini. Coba set pertanyaan atau tingkat lain.",
     failed: "Sesi belum bisa dibuat. Periksa koneksi internet, lalu coba lagi.",
     role: "Peran yang dilamar",
-    roleHint: "Ketik peran apa pun, atau pilih saran. Contoh: Backend developer, Data analyst, Product manager.",
+    roleHint: "Ketik peran apa pun yang Anda lamar, atau ketuk salah satu saran di bawah.",
+    roleSuggestions: "Saran peran",
     rolePlaceholder: "Ketik peran, misalnya Frontend developer",
     roleInvalid: "Tulis 2 sampai 80 huruf atau angka.",
     roleMatched: (role: string) => `Pertanyaan teknis diambil dari peran terdekat: ${role}.`,
@@ -72,7 +73,8 @@ const COPY = defineCopy({
     noQuestions: "There are no questions for this choice yet. Try another question set or level.",
     failed: "The session could not be created. Check your internet connection, then try again.",
     role: "Role you are applying for",
-    roleHint: "Type any role, or pick a suggestion. Examples: Backend developer, Data analyst, Product manager.",
+    roleHint: "Type any role you are applying for, or tap one of the suggestions below.",
+    roleSuggestions: "Suggested roles",
     rolePlaceholder: "Type a role, for example Frontend developer",
     roleInvalid: "Write 2 to 80 letters or numbers.",
     roleMatched: (role: string) => `Technical questions come from the closest role: ${role}.`,
@@ -198,7 +200,6 @@ export function SetupForm({
           <TextField
             label={t.role}
             name="role"
-            list="role-suggestions"
             value={choices.role ?? ""}
             onChange={(event) => set("role")(event.target.value)}
             maxLength={ROLE_MAX_LENGTH}
@@ -207,11 +208,24 @@ export function SetupForm({
             hint={t.roleHint}
             error={choices.role && !roleText ? t.roleInvalid : null}
           />
-          <datalist id="role-suggestions">
-            {enums.roles.map((role) => (
-              <option key={role} value={role} />
-            ))}
-          </datalist>
+          <div role="group" aria-label={t.roleSuggestions} className="flex flex-wrap gap-2">
+            {enums.roles.map((role) => {
+              const chosen = roleText?.toLowerCase() === role.toLowerCase();
+              return (
+                <button
+                  key={role}
+                  type="button"
+                  aria-pressed={chosen}
+                  onClick={() => set("role")(role)}
+                  className={`text-body-sm min-h-9 cursor-pointer rounded-full border-2 border-ink-primary px-3 transition-colors duration-200 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none motion-reduce:transition-none ${
+                    chosen ? "bg-surface-accent text-ink-on-accent" : "bg-surface-card hover:bg-pop-mint"
+                  }`}
+                >
+                  {roleExplanation(role, locale)?.label ?? role}
+                </button>
+              );
+            })}
+          </div>
           {roleText && (
             <p className="text-body-sm text-ink-secondary">
               {matchedRole ? (matchedRole.toLowerCase() === roleText.toLowerCase() ? null : t.roleMatched(matchedRole)) : t.roleGeneral}

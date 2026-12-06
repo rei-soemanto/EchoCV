@@ -5,6 +5,7 @@ import Image from "next/image";
 import { useEffect, useState } from "react";
 
 import { buttonVariants } from "@/components/ui/button";
+import { PasswordStrength } from "@/components/password-strength";
 import { TextField } from "@/components/ui/text-field";
 import { newPasswordError, resendCode, signIn, verifyCode } from "@/lib/auth";
 import { useLocale } from "@/lib/i18n/client";
@@ -19,7 +20,6 @@ const COPY = defineCopy({
       `Ubah kata sandi untuk masuk dengan email. Kami kirim kode ke ${email} untuk memastikan ini Anda, lalu perangkat lain dikeluarkan.`,
     change: "Ubah kata sandi",
     newPassword: "Kata sandi baru",
-    passwordHint: (min: number) => `Minimal ${min} karakter.`,
     again: "Ulangi kata sandi baru",
     show: "Tampilkan kata sandi",
     send: "Kirim kode",
@@ -41,7 +41,6 @@ const COPY = defineCopy({
       `Change the password you use to sign in with email. We send a code to ${email} to check it is you, then sign out your other devices.`,
     change: "Change password",
     newPassword: "New password",
-    passwordHint: (min: number) => `At least ${min} characters.`,
     again: "Repeat the new password",
     show: "Show password",
     send: "Send the code",
@@ -105,10 +104,10 @@ export function PasswordSetting({ email, remember, changed }: { email: string; r
   async function sendCode(event: React.FormEvent) {
     event.preventDefault();
     clearMessages();
-    const problem = newPasswordError(password, again, locale);
+    const problem = newPasswordError(password, again, locale, email);
     if (problem) return setError(problem);
     setBusy(true);
-    const result = await signIn({ email, password, mode: "set-password" }, PASSWORD_CHANGED_PATH, remember, fetch, locale);
+    const result = await signIn({ email, password, mode: "reset" }, PASSWORD_CHANGED_PATH, remember, fetch, locale);
     setBusy(false);
     if (!result.ok) return setError(result.message);
     setCode("");
@@ -188,12 +187,11 @@ export function PasswordSetting({ email, remember, changed }: { email: string; r
             name="new-password"
             autoComplete="new-password"
             required
-            minLength={config.passwordMinLength}
             maxLength={config.passwordMaxLength}
-            hint={t.passwordHint(config.passwordMinLength)}
             value={password}
             onChange={(event) => setPassword(event.target.value)}
           />
+          <PasswordStrength password={password} email={email} />
           <TextField
             label={t.again}
             type={visible ? "text" : "password"}

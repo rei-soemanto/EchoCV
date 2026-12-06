@@ -29,7 +29,11 @@ describe("signIn", () => {
 
   it.each([
     [400, "bad_email", "alamat email"],
-    [401, "wrong_credentials", "kata sandi salah"],
+    [401, "wrong_credentials", "Kata sandi salah"],
+    [404, "not_registered", "belum terdaftar"],
+    [409, "already_registered", "sudah terdaftar"],
+    [409, "no_password", "belum punya kata sandi"],
+    [400, "weak_password", "belum cukup kuat"],
     [429, "too_many", "Terlalu banyak"],
     [502, "send_failed", "belum bisa dikirim"],
     [503, "email_not_set_up", "belum disiapkan"],
@@ -46,30 +50,31 @@ describe("signIn", () => {
 
 describe("newPasswordError", () => {
   it("accepts a new password typed the same twice", () => {
-    expect(newPasswordError("correct horse", "correct horse")).toBeNull();
+    expect(newPasswordError("k9#Vm2$xLq7!", "k9#Vm2$xLq7!")).toBeNull();
   });
 
   it.each([
-    ["short", "short", "8 sampai 128"],
-    ["x".repeat(129), "x".repeat(129), "8 sampai 128"],
-    ["correct horse", "correct hors", "belum sama"],
+    ["short", "short", "belum cukup kuat"],
+    ["correct horse", "correct horse", "belum cukup kuat"],
+    ["x".repeat(129), "x".repeat(129), "10 sampai 128"],
+    ["k9#Vm2$xLq7!", "k9#Vm2$xLq7", "belum sama"],
   ])("explains why %s cannot be saved", (password, again, text) => {
     expect(newPasswordError(password, again)).toContain(text);
   });
 
   it("explains in English", () => {
-    expect(newPasswordError("correct horse", "other horse", "en")).toBe("The two passwords do not match.");
+    expect(newPasswordError("k9#Vm2$xLq7!", "other", "en")).toBe("The two passwords do not match.");
   });
 });
 
 describe("signIn to change a password", () => {
   it("asks for a code to set the new password and comes back to the settings page", async () => {
     const f = fakeFetch(reply(200, { sent: true }));
-    expect(await signIn({ email: "a@b.co", password: "new horse 1", mode: "set-password" }, "/privacy?password=changed", false, f.fetch, "en")).toMatchObject({ ok: true });
+    expect(await signIn({ email: "a@b.co", password: "k9#Vm2$xLq7!", mode: "reset" }, "/privacy?password=changed", false, f.fetch, "en")).toMatchObject({ ok: true });
     expect(f.body()).toMatchObject({
       email: "a@b.co",
-      password: "new horse 1",
-      mode: "set-password",
+      password: "k9#Vm2$xLq7!",
+      mode: "reset",
       remember: false,
       locale: "en",
       next: "/sign-up?next=%2Fprivacy%3Fpassword%3Dchanged",

@@ -232,7 +232,8 @@ describe("POST /api/auth/sign-in", () => {
     [{ email: "not-an-email", password: "long enough" }, "bad_email"],
     [{ provider: "github" }, "bad_email"],
     [{ email: "user@example.test" }, "bad_password"],
-    [{ email: "user@example.test", password: "short", mode: "set-password" }, "bad_password"],
+    [{ email: "user@example.test", password: "short", mode: "reset" }, "weak_password"],
+    [{ email: "user@example.test", password: "short", mode: "bogus" }, "bad_request"],
     [{ email: "user@example.test", password: "a".repeat(129) }, "bad_password"],
   ])("rejects %j", async (body, code) => {
     const response = await signIn(jsonRequest("http://app.test/api/auth/sign-in", body));

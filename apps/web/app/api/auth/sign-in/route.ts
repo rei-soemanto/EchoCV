@@ -2,6 +2,7 @@ import config from "@echocv/shared/auth.json";
 import { cookies } from "next/headers";
 import { challengeCookieOptions, reply, signInSetup } from "@/lib/db/sign-in-request";
 import {
+  accountState,
   CHALLENGE_COOKIE,
   clearLimit,
   createChallenge,
@@ -14,10 +15,12 @@ import {
 } from "@/lib/db/sign-in";
 import { sendCode } from "@/lib/db/mailer";
 import { isLocale } from "@/lib/i18n/locale";
+import { evaluatePassword } from "@/lib/password-strength";
 import { safeNextPath } from "@/lib/supabase/proxy";
 import { createClient } from "@/lib/supabase/server";
 import { REMEMBER_COOKIE, rememberCookieOptions, rememberValue } from "@/lib/supabase/session-cookie";
 
+const MODES = ["password", "sign-up", "reset"] as const;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export async function POST(request: Request) {
@@ -41,11 +44,12 @@ export async function POST(request: Request) {
 
   const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
   const password = typeof body?.password === "string" ? body.password : "";
-  const setting = body?.mode === "set-password";
+  const mode = body?.mode === undefined ? "password" : MODES.find((m) => m === body.mode);
+  if (!mode) return reply(400, "bad_request");
+  const setting = mode !== "password";
   if (email.length > 254 || !EMAIL.test(email)) return reply(400, "bad_email");
-  if (!password || password.length > config.passwordMaxLength || (setting && password.length < config.passwordMinLength)) {
-    return reply(400, "bad_password");
-  }
+  if (!password || password.length > config.passwordMaxLength) return reply(400, "bad_password");
+  if (setting && !evaluatePassword(password, email).acceptable) return reply(400, "weak_password");
 
   try {
     const admin = signInSetup();
@@ -53,7 +57,11 @@ export async function POST(request: Request) {
     const address = request.headers.get("x-forwarded-for")?.split(",")[0].trim() || "unknown";
     if (!(await withinLimit(admin, `address:${address}`, config.requestsPerAddress))) return reply(429, "too_many");
 
-    if (!setting) {
+    const state = await accountState(admin, email);
+    if (mode === "sign-up" && state !== "none") return reply(409, "already_registered");
+    if (mode !== "sign-up" && state === "none") return reply(404, "not_registered");
+    if (mode === "password") {
+      if (state === "no-password") return reply(409, "no_password");
       if (!(await withinLimit(admin, `password:${email}`, config.passwordTries))) return reply(429, "too_many");
       if (!(await passwordMatches(password, await storedPasswordHash(admin, email)))) return reply(401, "wrong_credentials");
       await clearLimit(admin, `password:${email}`);

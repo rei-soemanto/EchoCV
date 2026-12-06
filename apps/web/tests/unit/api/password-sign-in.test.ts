@@ -10,6 +10,7 @@ let sessions: { type: string; token_hash: string }[];
 let remembered: (boolean | undefined)[];
 let signedOutOthers: number;
 let passwordsReplaced: number;
+let authUsers: Set<string>;
 
 type Filter = (key: string, value: string) => Query;
 type Query = Record<"select" | "delete", () => Query> &
@@ -64,7 +65,10 @@ vi.mock("@/lib/supabase/admin", () => ({
     from: query,
     auth: {
       admin: {
-        generateLink: async () => ({ data: { user: { id: "user-1" }, properties: { hashed_token: "hashed", verification_type: "magiclink" } }, error: null }),
+        generateLink: async ({ type, email }: { type: string; email: string }) =>
+          type === "recovery" && !authUsers.has(email)
+            ? { data: null, error: { status: 404, code: "user_not_found", message: "User not found" } }
+            : { data: { user: { id: "user-1" }, properties: { hashed_token: "hashed", verification_type: "magiclink" } }, error: null },
         updateUserById: async () => (passwordsReplaced++, { error: null }),
       },
     },
@@ -97,13 +101,14 @@ const { sessionCookieOptions, REMEMBER_SECONDS } = await import("@/lib/supabase/
 
 const post = (body: unknown) => new Request("http://app.test/api/auth/x", { method: "POST", body: JSON.stringify(body) });
 const email = "user@example.test";
-const password = "correct horse battery";
+const password = "Tr4in-Bridge-Moon!9";
 const signIn = (changes: Row = {}) => start(post({ email, password, next: "/dashboard", ...changes }));
 const lastCode = () => sent.at(-1)!.code;
 const wrongCode = () => (lastCode() === "000000" ? "000001" : "000000");
 
 async function withAccount() {
   tables.password_credentials = [{ email, password_hash: await hashPassword(password) }];
+  authUsers.add(email);
 }
 
 beforeEach(() => {
@@ -115,6 +120,7 @@ beforeEach(() => {
   remembered = [];
   signedOutOthers = 0;
   passwordsReplaced = 0;
+  authUsers = new Set();
   vi.useRealTimers();
   vi.stubEnv("SUPABASE_SECRET_KEY", "secret");
 });
@@ -143,11 +149,19 @@ describe("password then code", () => {
     expect(passwordsReplaced).toBe(0);
   });
 
-  it("answers a wrong password and an unknown account the same way", async () => {
+  it("says when the email is not registered, and when the password is wrong", async () => {
     await withAccount();
     const wrong = await signIn({ password: "not the password" });
     const unknown = await signIn({ email: "nobody@example.test" });
-    expect([wrong.status, await wrong.json()]).toEqual([unknown.status, await unknown.json()]);
+    expect([wrong.status, await wrong.json()]).toEqual([401, { code: "wrong_credentials" }]);
+    expect([unknown.status, await unknown.json()]).toEqual([404, { code: "not_registered" }]);
+    expect(sent).toEqual([]);
+  });
+
+  it("tells an account without a password to reset or use Google", async () => {
+    authUsers.add(email);
+    const response = await signIn();
+    expect([response.status, await response.json()]).toEqual([409, { code: "no_password" }]);
     expect(sent).toEqual([]);
   });
 
@@ -231,13 +245,56 @@ describe("password then code", () => {
 
 describe("creating or resetting a password", () => {
   it("saves the new password only after the code, then signs out other devices", async () => {
-    await signIn({ mode: "set-password", email: " New@Example.test " });
+    await signIn({ mode: "sign-up", email: " New@Example.test " });
     expect(tables.password_credentials ?? []).toEqual([]);
     expect((await verify(post({ code: lastCode() }))).status).toBe(200);
     const [saved] = tables.password_credentials;
     expect(saved).toMatchObject({ email: "new@example.test", user_id: "user-1" });
     expect(await passwordMatches(password, String(saved.password_hash))).toBe(true);
     expect([passwordsReplaced, signedOutOthers]).toEqual([1, 1]);
+  });
+});
+
+describe("sign up and reset rules", () => {
+  it("refuses to register the same email twice", async () => {
+    await withAccount();
+    const response = await signIn({ mode: "sign-up", email: email.toUpperCase() });
+    expect([response.status, await response.json()]).toEqual([409, { code: "already_registered" }]);
+    expect(sent).toEqual([]);
+  });
+
+  it("refuses to sign up an email that exists without a password, such as a Google account", async () => {
+    authUsers.add(email);
+    expect((await signIn({ mode: "sign-up" })).status).toBe(409);
+    expect(sent).toEqual([]);
+  });
+
+  it("resets only a registered email", async () => {
+    expect((await signIn({ mode: "reset", email: "nobody@example.test" })).status).toBe(404);
+    await withAccount();
+    expect((await signIn({ mode: "reset" })).status).toBe(200);
+    expect(sent).toHaveLength(1);
+  });
+
+  it.each(["Password1!", "short1A!", "alllowercase99!", "NOLOWERCASE99!", "NoNumbersHere!!", "NoSymbols1234Aa"])(
+    "refuses the weak password %j on sign up and reset",
+    async (weak) => {
+      for (const mode of ["sign-up", "reset"]) {
+        const response = await signIn({ mode, email: "fresh@example.test", password: weak });
+        expect([response.status, await response.json()]).toEqual([400, { code: "weak_password" }]);
+      }
+      expect(sent).toEqual([]);
+    },
+  );
+
+  it("does not enforce strength when signing in with an older password", async () => {
+    await withAccount();
+    tables.password_credentials = [{ email, password_hash: await hashPassword("old") }];
+    expect((await signIn({ password: "old" })).status).toBe(200);
+  });
+
+  it("rejects an unknown mode", async () => {
+    expect((await signIn({ mode: "delete" })).status).toBe(400);
   });
 });
 

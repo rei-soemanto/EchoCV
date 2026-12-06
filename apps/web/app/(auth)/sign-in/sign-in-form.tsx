@@ -5,9 +5,10 @@ import Image from "next/image";
 import { useEffect, useState } from "react";
 
 import { buttonVariants } from "@/components/ui/button";
+import { PasswordStrength } from "@/components/password-strength";
 import { TextField } from "@/components/ui/text-field";
 import { MINIMUM_AGE } from "@/lib/age";
-import { resendCode, signIn, verifyCode, type SignInBy } from "@/lib/auth";
+import { newPasswordError, resendCode, signIn, verifyCode, type PasswordMode, type SignInBy } from "@/lib/auth";
 import { useLocale } from "@/lib/i18n/client";
 import { defineCopy } from "@/lib/i18n/locale";
 
@@ -16,13 +17,22 @@ const COPY = defineCopy({
     googleFailed: "Masuk dengan Google belum berhasil. Coba lagi di peramban yang sama dengan halaman ini.",
     step: (n: number) => `Langkah ${n} dari 2`,
     title: "Masuk",
-    lead: "Masukkan email dan kata sandi. Setelah itu kami kirim kode masuk ke email Anda.",
-    setTitle: "Buat atau atur ulang kata sandi",
-    setLead: "Untuk akun baru, lupa kata sandi, atau akun lama yang belum punya kata sandi. Kami buktikan email Anda dengan kode.",
+    lead: "Masukkan email terdaftar dan kata sandi. Setelah itu kami kirim kode masuk ke email Anda.",
+    tabs: "Pilih tindakan",
+    tabSignIn: "Masuk",
+    tabSignUp: "Daftar",
+    signUpTitle: "Buat akun",
+    signUpLead: "Pakai email yang belum terdaftar dan kata sandi yang kuat. Kami buktikan email Anda dengan kode.",
+    resetTitle: "Atur ulang kata sandi",
+    resetLead: "Untuk email yang sudah terdaftar. Kami kirim kode ke email itu, lalu Anda memilih kata sandi baru.",
+    forgot: "Lupa kata sandi?",
+    switchToSignUp: "Daftar dengan email ini",
+    switchToSignIn: "Masuk dengan email ini",
+    switchToReset: "Atur ulang kata sandi",
+    cancelReset: "Kembali ke Masuk",
     placeholder: "nama@email.com",
     password: "Kata sandi",
     newPassword: "Kata sandi baru",
-    passwordHint: (min: number) => `Minimal ${min} karakter.`,
     again: "Ulangi kata sandi",
     mismatch: "Kedua kata sandi belum sama.",
     show: "Tampilkan kata sandi",
@@ -31,8 +41,6 @@ const COPY = defineCopy({
       `Tetap masuk sampai ${days} hari tanpa kunjungan. Biarkan kosong di komputer bersama agar sesi berakhir saat peramban ditutup.`,
     next: "Lanjut",
     busy: "Memproses…",
-    toSet: "Buat akun atau lupa kata sandi?",
-    toSignIn: "Sudah punya kata sandi? Masuk",
     or: "atau",
     withGoogle: "Lanjutkan dengan Google",
     terms: (age: number) =>
@@ -51,13 +59,22 @@ const COPY = defineCopy({
     googleFailed: "Signing in with Google did not work. Try again in the same browser as this page.",
     step: (n: number) => `Step ${n} of 2`,
     title: "Sign in",
-    lead: "Enter your email and password. We then email you a sign-in code.",
-    setTitle: "Create or reset your password",
-    setLead: "For a new account, a forgotten password, or an older account without a password. A code proves the email is yours.",
+    lead: "Enter your registered email and password. We then email you a sign-in code.",
+    tabs: "Choose an action",
+    tabSignIn: "Sign in",
+    tabSignUp: "Sign up",
+    signUpTitle: "Create an account",
+    signUpLead: "Use an email that is not registered yet and a strong password. A code proves the email is yours.",
+    resetTitle: "Reset your password",
+    resetLead: "For an email that is already registered. We send a code to that email, then you choose a new password.",
+    forgot: "Forgot password?",
+    switchToSignUp: "Sign up with this email",
+    switchToSignIn: "Sign in with this email",
+    switchToReset: "Reset the password",
+    cancelReset: "Back to sign in",
     placeholder: "name@email.com",
     password: "Password",
     newPassword: "New password",
-    passwordHint: (min: number) => `At least ${min} characters.`,
     again: "Repeat the password",
     mismatch: "The two passwords do not match.",
     show: "Show password",
@@ -66,8 +83,6 @@ const COPY = defineCopy({
       `Stay signed in until ${days} days pass without a visit. Leave it off on a shared computer so you are signed out when the browser closes.`,
     next: "Next",
     busy: "Working…",
-    toSet: "Create an account or forgot your password?",
-    toSignIn: "Already have a password? Sign in",
     or: "or",
     withGoogle: "Continue with Google",
     terms: (age: number) =>
@@ -94,7 +109,8 @@ export function SignInForm({ next, failed }: { next: string; failed: boolean }) 
   const t = COPY[locale];
   const [stage, setStage] = useState<Stage>("credentials");
   const [returned, setReturned] = useState(false);
-  const [setting, setSetting] = useState(false);
+  const [mode, setMode] = useState<PasswordMode>("password");
+  const [errorCode, setErrorCode] = useState<string | null>(null);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [again, setAgain] = useState("");
@@ -113,9 +129,18 @@ export function SignInForm({ next, failed }: { next: string; failed: boolean }) 
     return () => clearTimeout(timer);
   }, [wait]);
 
+  const setting = mode !== "password";
+
   function clearMessages() {
     setError(null);
+    setErrorCode(null);
     setNotice(null);
+  }
+
+  function chooseMode(next: PasswordMode) {
+    clearMessages();
+    setAgain("");
+    setMode(next);
   }
 
   function backToCredentials() {
@@ -136,6 +161,7 @@ export function SignInForm({ next, failed }: { next: string; failed: boolean }) 
     setBusy(false);
     if (!result.ok) {
       setError(result.message);
+      setErrorCode(result.code ?? null);
       return;
     }
     setCode("");
@@ -145,11 +171,12 @@ export function SignInForm({ next, failed }: { next: string; failed: boolean }) 
 
   function submitCredentials(event: React.FormEvent) {
     event.preventDefault();
-    if (setting && password !== again) {
-      setError(t.mismatch);
+    const problem = setting ? newPasswordError(password, again, locale, email.trim()) : null;
+    if (problem) {
+      setError(problem);
       return;
     }
-    start({ email: email.trim(), password, mode: setting ? "set-password" : "password" });
+    start({ email: email.trim(), password, mode });
   }
 
   async function submitCode(event: React.FormEvent) {
@@ -180,6 +207,14 @@ export function SignInForm({ next, failed }: { next: string; failed: boolean }) 
     if (result.restart) backToCredentials();
     setError(result.message);
   }
+
+  const fixes: Record<string, { mode: PasswordMode; label: string }> = {
+    not_registered: { mode: "sign-up", label: t.switchToSignUp },
+    already_registered: { mode: "password", label: t.switchToSignIn },
+    no_password: { mode: "reset", label: t.switchToReset },
+    wrong_credentials: { mode: "reset", label: t.forgot },
+  };
+  const fix = errorCode ? fixes[errorCode] : undefined;
 
   const progress = (
     <div className="flex flex-col gap-2">
@@ -213,9 +248,28 @@ export function SignInForm({ next, failed }: { next: string; failed: boolean }) 
           onSubmit={submitCredentials}
           className={`flex flex-col gap-6 ${ENTER} ${returned ? "slide-in-from-left-8" : "slide-in-from-bottom-2"}`}
         >
-          <div key={String(setting)} className={`flex flex-col gap-6 ${ENTER}`}>
-            <h1 className="text-h1">{setting ? t.setTitle : t.title}</h1>
-            <p className="text-body text-ink-secondary">{setting ? t.setLead : t.lead}</p>
+          {mode !== "reset" && (
+            <div role="tablist" aria-label={t.tabs} className="grid grid-cols-2 gap-1 rounded-[5px] border-2 border-ink-primary bg-surface-subtle p-1">
+              {(["password", "sign-up"] as const).map((tab) => (
+                <button
+                  key={tab}
+                  type="button"
+                  role="tab"
+                  aria-selected={mode === tab}
+                  disabled={busy}
+                  onClick={() => chooseMode(tab)}
+                  className={`text-label min-h-11 cursor-pointer rounded-[3px] px-3 transition-colors duration-200 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none motion-reduce:transition-none ${
+                    mode === tab ? "bg-surface-accent text-ink-on-accent" : "text-ink-secondary hover:bg-surface-sunken"
+                  }`}
+                >
+                  {tab === "password" ? t.tabSignIn : t.tabSignUp}
+                </button>
+              ))}
+            </div>
+          )}
+          <div key={mode} className={`flex flex-col gap-4 ${ENTER}`}>
+            <h1 className="text-h1">{mode === "reset" ? t.resetTitle : mode === "sign-up" ? t.signUpTitle : t.title}</h1>
+            <p className="text-body text-ink-secondary">{mode === "reset" ? t.resetLead : mode === "sign-up" ? t.signUpLead : t.lead}</p>
           </div>
           <TextField
             label="Email"
@@ -234,12 +288,21 @@ export function SignInForm({ next, failed }: { next: string; failed: boolean }) 
             name="password"
             autoComplete={setting ? "new-password" : "current-password"}
             required
-            minLength={setting ? config.passwordMinLength : undefined}
             maxLength={config.passwordMaxLength}
-            hint={setting ? t.passwordHint(config.passwordMinLength) : undefined}
             value={password}
             onChange={(event) => setPassword(event.target.value)}
           />
+          {mode === "password" && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => chooseMode("reset")}
+              className={buttonVariants({ variant: "link", size: "text", className: "-mt-2 self-start" })}
+            >
+              {t.forgot}
+            </button>
+          )}
+          {setting && <PasswordStrength password={password} email={email.trim()} />}
           {setting && (
             <div className={`slide-in-from-top-2 ${ENTER}`}>
               <TextField
@@ -266,22 +329,30 @@ export function SignInForm({ next, failed }: { next: string; failed: boolean }) 
             </span>
           </label>
           {alert}
+          {fix && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => chooseMode(fix.mode)}
+              className={buttonVariants({ variant: "outline", className: "w-full whitespace-normal" })}
+            >
+              {fix.label}
+            </button>
+          )}
           <button type="submit" disabled={busy} className={buttonVariants({ className: "w-full" })}>
             <Image src="/icons/arrow-right.svg" alt="" width={20} height={20} />
             {busy ? t.busy : t.next}
           </button>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => {
-              clearMessages();
-              setAgain("");
-              setSetting(!setting);
-            }}
-            className={buttonVariants({ variant: "link", size: "text", className: "self-start whitespace-normal text-left" })}
-          >
-            {setting ? t.toSignIn : t.toSet}
-          </button>
+          {mode === "reset" && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => chooseMode("password")}
+              className={buttonVariants({ variant: "link", size: "text", className: "self-start" })}
+            >
+              {t.cancelReset}
+            </button>
+          )}
           <div className="flex items-center gap-4" aria-hidden="true">
             <span className="h-px flex-1 bg-border-default" />
             <span className="text-body-sm text-ink-tertiary">{t.or}</span>

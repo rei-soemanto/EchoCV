@@ -188,6 +188,63 @@ describe("POST /api/reports", () => {
     expect(report.dimensionScores).toContainEqual({ id: "content", score: 66.7 });
   });
 
+  it("names the role keywords an answer missed and lowers relevance, also on later rebuilds", async () => {
+    Object.assign(db.practice_sessions[0], { role: "Backend developer", job_field: "IT", question_set: "role_specific" });
+    const report = await (await post({ session_id: SESSION })).json();
+    const lowered = Math.round(((60 + 90 - rubric.roleKeywords.relevancePenalty + 90) / 3) * 10) / 10;
+    expect(report.dimensionScores).toContainEqual({ id: "content", score: lowered });
+    const note = report.feedback.find((item: { dimension: string }) => item.dimension === "role_keywords");
+    expect(note.message).toContain("SQL");
+    expect(db.answers[0].scores).toMatchObject({ content: lowered, content_parts: { relevance: 90 } });
+    const rebuilt = await (await post({ session_id: SESSION })).json();
+    expect(llm).toHaveBeenCalledTimes(1);
+    expect(rebuilt.dimensionScores).toContainEqual({ id: "content", score: lowered });
+  });
+
+  it("keeps relevance when the answer uses a role keyword, and never checks general questions", async () => {
+    Object.assign(db.practice_sessions[0], { role: "Backend developer", job_field: "IT", question_set: "role_specific" });
+    db.answers[0].speech_metrics = {
+      ...speech,
+      words: [...words, { text: "with", startMs: 1500, endMs: 1700, language: "en" }, { text: "Docker.", startMs: 1800, endMs: 2000, language: "en" }],
+    };
+    const used = await (await post({ session_id: SESSION })).json();
+    expect(used.dimensionScores).toContainEqual({ id: "content", score: 80 });
+    expect(used.feedback.some((item: { dimension: string }) => item.dimension === "role_keywords")).toBe(false);
+
+    db.answers[0] = { ...db.answers[0], speech_metrics: speech, scores: null, content_status: "pending" };
+    db.practice_sessions[0].question_set = "general";
+    const general = await (await post({ session_id: SESSION })).json();
+    expect(general.dimensionScores).toContainEqual({ id: "content", score: 80 });
+  });
+
+  it("flags a word to avoid at its moment with its tip and lowers relevance", async () => {
+    db.answers[0].speech_metrics = {
+      ...speech,
+      words: [
+        ...words,
+        { text: "to", startMs: 2000, endMs: 2100, language: "en" },
+        { text: "be", startMs: 2100, endMs: 2200, language: "en" },
+        { text: "honest.", startMs: 2200, endMs: 2400, language: "en" },
+      ],
+    };
+    const report = await (await post({ session_id: SESSION })).json();
+    const note = report.feedback.find((item: { dimension: string }) => item.dimension === "words_to_avoid");
+    expect(note).toMatchObject({ atMs: 2000 });
+    expect(note.message).toContain("to be honest");
+    expect(report.dimensionScores).toContainEqual({
+      id: "content",
+      score: Math.round(((60 + 90 - rubric.wordsToAvoid.relevancePenaltyEach + 90) / 3) * 10) / 10,
+    });
+  });
+
+  it("never lets these relevance changes turn an answer into an off-topic one", async () => {
+    Object.assign(db.practice_sessions[0], { role: "Backend developer", job_field: "IT", question_set: "role_specific" });
+    llm.mockResolvedValue({ star: 60, relevance: rubric.offTopic.relevanceBelow + 5, clarity: 90, strength: "Clear result.", improvement: "Add detail." });
+    const report = await (await post({ session_id: SESSION })).json();
+    expect(report.feedback.some((item: { dimension: string }) => item.dimension === "relevance")).toBe(false);
+    expect(report.feedback.some((item: { dimension: string }) => item.dimension === "role_keywords")).toBe(true);
+  });
+
   it("stops calling the LLM for an answer after the attempt limit", async () => {
     llm.mockRejectedValue(new Error("down"));
     for (let i = 0; i < 5; i++) await post({ session_id: SESSION });

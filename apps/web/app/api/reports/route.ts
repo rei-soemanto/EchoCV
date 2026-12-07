@@ -6,17 +6,20 @@ import { isUuid, type VisualMetrics } from "@/lib/db/uploads";
 import { DEFAULT_LLM_MODEL, scoreContent, type ContentResult } from "@/lib/llm/gemini";
 import { inappropriateWords } from "@/lib/scoring/inappropriate";
 import { buildReport, type ScoredAnswer } from "@/lib/scoring/report";
+import { keywordCheck } from "@/lib/scoring/role-keywords";
 import {
   answerMetrics,
   contentScore,
   deliveryScores,
   findBand,
   isOffTopic,
+  relevancePenalty,
   RUBRIC_VERSION,
   type Band,
   type ContentParts,
   type Scores,
 } from "@/lib/scoring/score";
+import { wordsToAvoid } from "@/lib/scoring/words-to-avoid";
 import { createClient } from "@/lib/supabase/server";
 
 const MIN_WORDS_FOR_CONTENT = 3;
@@ -47,7 +50,7 @@ export async function POST(request: Request) {
 
   const { data: session } = await supabase
     .from("practice_sessions")
-    .select("id, status, language")
+    .select("id, status, language, role, job_field, question_set")
     .eq("id", sessionId)
     .maybeSingle();
   if (!session) return Response.json({ error: "Session not found." }, { status: 404 });
@@ -92,6 +95,9 @@ export async function POST(request: Request) {
       const metrics = answerMetrics(answer.speech_metrics, answer.visual_metrics, language);
       const scores: Scores = deliveryScores(metrics, bands, language);
       const flagged = inappropriateWords(answer.speech_metrics);
+      const avoided = wordsToAvoid(answer.speech_metrics, language);
+      const keywords = keywordCheck(answer.speech_metrics, session, language);
+      const relevanceLoss = relevancePenalty(keywords?.missed ?? false, avoided.length);
       const saved = answer.scores ?? {};
       let content = answer.content_status === "scored" ? (saved.content_feedback ?? null) : null;
       let parts = saved.content_parts ?? null;
@@ -99,7 +105,7 @@ export async function POST(request: Request) {
       let contentStatus = answer.content_status;
 
       if (answer.content_status === "scored" && saved.content !== undefined) {
-        scores.content = saved.content;
+        scores.content = parts ? contentScore(parts, metrics, bands, language, flagged.length, relevanceLoss) : saved.content;
       } else if ((answer.speech_metrics?.words.length ?? 0) < MIN_WORDS_FOR_CONTENT) {
         parts = { star: 0, relevance: 0, clarity: 0 };
         scores.content = 0;
@@ -113,7 +119,7 @@ export async function POST(request: Request) {
         const result: ContentResult | null = await scoreContent(question.question_text, transcript, language).catch(() => null);
         if (result) {
           parts = { star: result.star, relevance: result.relevance, clarity: result.clarity };
-          scores.content = contentScore(result, metrics, bands, language, flagged.length);
+          scores.content = contentScore(result, metrics, bands, language, flagged.length, relevanceLoss);
           content = { strength: result.strength, improvement: result.improvement };
           contentStatus = "scored";
         } else {
@@ -138,6 +144,8 @@ export async function POST(request: Request) {
         content,
         offTopic: contentStatus === "scored" && isOffTopic(parts),
         inappropriate: flagged,
+        avoided: contentStatus === "scored" ? avoided : [],
+        missingKeywords: contentStatus === "scored" && keywords?.missed ? keywords.missing : [],
       };
     }),
   );

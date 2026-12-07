@@ -13,6 +13,7 @@
     "./billing.json": "./billing.json",
     "./thresholds.json": "./thresholds.json",
     "./inappropriate-words.json": "./inappropriate-words.json",
+    "./questions/*": "./questions/*",
     "./schemas/*": "./schemas/*"
   }
 }

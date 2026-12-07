@@ -163,6 +163,7 @@ export function contentScore(
   bands: Band[],
   language: Language,
   inappropriateWords = 0,
+  relevanceLoss = 0,
 ): number {
   const mixingBand = language === "en" ? findBand(bands, "clarity_mixing", "en") : undefined;
   const caps = [parts.clarity];
@@ -171,7 +172,14 @@ export function contentScore(
   if (metrics.regional_word_pct !== null) caps.push(bandScore(metrics.regional_word_pct, regionalBand));
   if (inappropriateWords > 0) caps.push(rubric.inappropriateLanguage.clarityMax);
   const clarity = Math.min(...caps);
-  return round((parts.star + parts.relevance + clarity) / 3);
+  const relevance = Math.max(0, parts.relevance - relevanceLoss);
+  return round((parts.star + relevance + clarity) / 3);
+}
+
+export function relevancePenalty(missedRoleKeywords: boolean, wordsToAvoid: number): number {
+  const keywords = missedRoleKeywords ? rubric.roleKeywords.relevancePenalty : 0;
+  const avoided = Math.min(rubric.wordsToAvoid.relevancePenaltyMax, wordsToAvoid * rubric.wordsToAvoid.relevancePenaltyEach);
+  return keywords + avoided;
 }
 
 export function isOffTopic(parts: ContentParts | null | undefined): boolean {

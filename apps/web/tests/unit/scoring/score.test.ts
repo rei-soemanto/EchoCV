@@ -10,6 +10,7 @@ import {
   contentScore,
   deliveryScores,
   overallScore,
+  relevancePenalty,
   sessionScores,
   type Band,
 } from "@/lib/scoring/score";
@@ -201,6 +202,31 @@ describe("contentScore", () => {
     expect(deliveryScores(answerMetrics(speech({ words }), null, "en"), bands, "en")).toEqual(
       deliveryScores(answerMetrics(speech(), null, "en"), bands, "en"),
     );
+  });
+
+  it("lowers only relevance when the role keywords are missed", () => {
+    const metrics = answerMetrics(speech({ words: [] }), null, "en");
+    const loss = relevancePenalty(true, 0);
+    expect(loss).toBe(rubric.roleKeywords.relevancePenalty);
+    expect(contentScore(parts, metrics, bands, "en", 0, loss)).toBe(Math.round(((80 + 90 - loss + 70) / 3) * 10) / 10);
+    expect(contentScore(parts, metrics, bands, "en", 0, loss)).toBeLessThan(contentScore(parts, metrics, bands, "en"));
+  });
+
+  it("lowers only relevance for each word to avoid, up to the limit", () => {
+    const metrics = answerMetrics(speech({ words: [] }), null, "en");
+    const { relevancePenaltyEach, relevancePenaltyMax } = rubric.wordsToAvoid;
+    expect(relevancePenalty(false, 0)).toBe(0);
+    expect(relevancePenalty(false, 1)).toBe(relevancePenaltyEach);
+    expect(relevancePenalty(false, 99)).toBe(relevancePenaltyMax);
+    expect(relevancePenalty(true, 99)).toBe(rubric.roleKeywords.relevancePenalty + relevancePenaltyMax);
+    expect(contentScore(parts, metrics, bands, "en", 0, relevancePenalty(false, 1))).toBe(
+      Math.round(((80 + 90 - relevancePenaltyEach + 70) / 3) * 10) / 10,
+    );
+  });
+
+  it("never takes relevance below zero", () => {
+    const metrics = answerMetrics(speech({ words: [] }), null, "en");
+    expect(contentScore({ star: 30, relevance: 10, clarity: 30 }, metrics, bands, "en", 0, 40)).toBe(20);
   });
 
   it("never lowers content for mixing in an Indonesian session (BR-28)", () => {

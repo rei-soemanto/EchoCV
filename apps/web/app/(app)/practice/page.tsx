@@ -6,6 +6,8 @@ import { ROLE_MAX_LENGTH } from "@/lib/practice/role";
 import { quickStartExplanation } from "@/lib/practice/setup";
 import { createClient } from "@/lib/supabase/server";
 
+import { WordsToAvoidTips } from "@/components/words-to-avoid-tips";
+
 import { SetupForm } from "./setup-form";
 
 const COPY = {
@@ -52,6 +54,7 @@ export default async function PracticePage(props: PageProps<"/practice">) {
         enums={{ roles, levels, question_sets }}
         usage={usage}
       />
+      <WordsToAvoidTips locale={locale} />
     </div>
   );
 }

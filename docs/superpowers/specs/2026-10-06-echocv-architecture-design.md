@@ -2,6 +2,8 @@
 
 *Status: draft for team review · 6 October 2026*
 
+> This is the original design, kept as a record of the plan. What was actually built is described in [docs/architecture.md](../../architecture.md), which also lists what changed from this design.
+
 EchoCV is an AI interview coach for Indonesian IT students and fresh graduates. It gives feedback on how a candidate delivers an answer in Indonesian or English: eye contact, posture, smile, filler words, pace, pauses and voice, plus the answer's content.
 
 This document covers four things:

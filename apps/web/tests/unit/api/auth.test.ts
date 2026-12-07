@@ -100,6 +100,11 @@ describe("parseProfileRequest", () => {
     });
   });
 
+  it("accepts any field or industry and maps IT names to IT", () => {
+    expect(parseProfileRequest({ ...valid, job_field: "  Healthcare  " }, today)).toMatchObject({ ok: true, value: { profile: { job_field: "Healthcare" } } });
+    expect(parseProfileRequest({ ...valid, job_field: "Information technology" }, today)).toMatchObject({ ok: true, value: { profile: { job_field: "IT" } } });
+  });
+
   it("keeps optional consents the user turned on", () => {
     const result = parseProfileRequest({ ...valid, consents: { analysis: true, model_training: true } }, today);
     expect(result).toMatchObject({ ok: true, value: { consents: { model_training: true, hr_rater_sharing: false } } });
@@ -124,7 +129,8 @@ describe("parseProfileRequest", () => {
     ["a future date", { date_of_birth: "2030-01-01" }],
     ["a date in another format", { date_of_birth: "01/05/2000" }],
     ["an unknown status", { status: "retired" }],
-    ["an unknown job field", { job_field: "Astronaut" }],
+    ["a job field with unsafe characters", { job_field: "<script>" }],
+    ["a job field over 60 characters", { job_field: "a".repeat(61) }],
     ["an unknown language", { preferred_language: "fr" }],
     ["a consent that is not a boolean", { consents: { analysis: true, hr_rater_sharing: "true" } }],
   ])("rejects %s", (_name, change) => {

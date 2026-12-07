@@ -7,10 +7,10 @@ import { DocIcon, EyeIcon, FlagIcon, MicIcon } from "@/components/landing/icons"
 import { AnnotatedAnswer } from "@/components/landing/annotated-answer";
 import { HeroTape } from "@/components/landing/hero-tape";
 import { InterviewSimulator } from "@/components/landing/interview-simulator";
+import { SampleReport } from "@/components/landing/sample-report";
 import { LandingMotion } from "@/components/landing/landing-motion";
 import { ArrowSticker, Bubble, CamSticker, CheckBadge, CvSticker, MicSticker, Smiley, Sparkle, Squiggle, StarBurst, Thumb, Trophy } from "@/components/landing/stickers";
 import { PlanCards } from "@/components/plan-cards";
-import { FeedbackMarker, PaceMeter, TimecodeTape } from "@/components/report-parts";
 import { buttonVariants } from "@/components/ui/button";
 import { getLocale } from "@/lib/i18n/server";
 import { METHOD_COPY } from "@/lib/method-copy";
@@ -87,7 +87,7 @@ const COPY = {
     },
     startFree: "Mulai latihan gratis",
     sample: "Lihat contoh laporan",
-    rolesLabel: "Latihan untuk peran",
+    rolesLabel: "Pilih peran, lalu mulai latihan",
     liveNote: "Mode Live: video Anda dianalisis di perangkat dan tidak dikirim ke server.",
     heroLabel: "Ilustrasi CV dan laporan hasil latihan wawancara",
     facts: [
@@ -113,9 +113,12 @@ const COPY = {
     sampleCaption: "Contoh laporan: Frontend Developer, pertanyaan 1",
     sampleStamp: "Contoh",
     markers: [
-      { time: "0:42 sampai 0:58", title: "6 kata pengisi", tip: "Coba jeda sebentar sebelum kalimat berikutnya." },
-      { time: "1:10 sampai 1:25", title: "Pandangan sering keluar layar", tip: "Tatap kamera saat menyebut pencapaian utama." },
+      { title: "6 kata pengisi", tip: "Coba jeda sebentar sebelum kalimat berikutnya." },
+      { title: "Terlalu cepat", tip: "Tarik napas di akhir kalimat agar kecepatan kembali ke 110 sampai 160 kata per menit." },
+      { title: "Pandangan keluar layar", tip: "Tatap kamera saat menyebut pencapaian utama." },
+      { title: "Jeda 3 detik", tip: "Tutup kalimat sebelum berhenti, lalu lanjut ke poin berikutnya." },
     ],
+    sampleUi: { play: "Putar", pause: "Jeda", hint: "Ketuk tanda pada garis waktu atau geser untuk melihat saran.", scrub: "Geser garis waktu rekaman", at: "pada" },
     plansLead: "Mulai gratis. Beli paket hanya saat Anda memang punya wawancara dalam waktu dekat.",
     ctaTitle: "Wawancara berikutnya bisa terasa lebih tenang.",
     ctaBody: "Satu jawaban, satu laporan, satu hal untuk dicoba. Mulai sekarang.",
@@ -179,7 +182,7 @@ const COPY = {
     },
     startFree: "Start practising for free",
     sample: "See a sample report",
-    rolesLabel: "Practise for roles",
+    rolesLabel: "Pick a role and start practising",
     liveNote: "Live mode: your video is analysed on your device and never sent to the server.",
     heroLabel: "Illustration of a CV and the report from an interview practice session",
     facts: [
@@ -205,9 +208,12 @@ const COPY = {
     sampleCaption: "Sample report: Frontend Developer, question 1",
     sampleStamp: "Sample",
     markers: [
-      { time: "0:42 to 0:58", title: "6 filler words", tip: "Try a short pause before the next sentence." },
-      { time: "1:10 to 1:25", title: "Eyes often off the screen", tip: "Look at the camera when you mention your main achievement." },
+      { title: "6 filler words", tip: "Try a short pause before the next sentence." },
+      { title: "Too fast", tip: "Breathe at the end of a sentence to bring your pace back to 110 to 160 words per minute." },
+      { title: "Eyes off screen", tip: "Look at the camera when you mention your main achievement." },
+      { title: "3 second pause", tip: "Finish the sentence before you stop, then move to the next point." },
     ],
+    sampleUi: { play: "Play", pause: "Pause", hint: "Tap a mark on the timeline or drag the playhead to see its tip.", scrub: "Scrub the recording timeline", at: "at" },
     plansLead: "Start for free. Buy a plan only when you really have an interview coming up.",
     ctaTitle: "Your next interview can feel calmer.",
     ctaBody: "One answer, one report, one thing to try. Start now.",
@@ -219,10 +225,6 @@ const COPY = {
     terms: "Terms of use",
   },
 };
-
-function StarDot() {
-  return <span aria-hidden="true" className="size-2 rounded-full bg-ink-primary" />;
-}
 
 const section = "px-4 py-16 md:px-12 md:py-24";
 
@@ -297,15 +299,17 @@ export default async function Home() {
           </div>
         </section>
 
-        <section aria-label={t.rolesLabel} className="overflow-hidden border-b-2 border-ink-primary bg-surface-card py-5">
-          <div className="marquee-track" aria-hidden="true">
-            {[...ROLE_CHIPS, ...ROLE_CHIPS].map(([role, color], i) => (
-              <span key={`${role}-${i}`} className={`pop-chip ${color}`}>
-                <StarDot />
-                {role}
-              </span>
+        <section aria-label={t.rolesLabel} className="flex flex-col gap-4 border-b-2 border-ink-primary bg-surface-card px-4 py-6 md:flex-row md:items-center md:px-12">
+          <p className="text-label shrink-0 text-ink-secondary">{t.rolesLabel}</p>
+          <ul className="flex flex-wrap gap-3">
+            {ROLE_CHIPS.map(([role, color]) => (
+              <li key={role}>
+                <Link href={`/practice?role=${encodeURIComponent(role)}`} className={`pop-chip ${color}`}>
+                  {role}
+                </Link>
+              </li>
             ))}
-          </div>
+          </ul>
         </section>
 
         <section className="band band-forest dots flex flex-col gap-10 px-4 py-14 md:px-12 md:py-20">
@@ -351,17 +355,13 @@ export default async function Home() {
           </div>
           <figure id="contoh-laporan" data-reveal className="sheet sheet-fold flex min-w-0 flex-col gap-6 p-5 md:p-8">
             <figcaption className="text-body-sm text-ink-secondary">{t.sampleCaption}</figcaption>
-            <PaceMeter wpm={142} min={90} max={200} targetLow={110} targetHigh={160} locale={locale} />
-            <TimecodeTape
-              issues={[0.18, 0.31, 0.62, 0.86]}
-              playhead={0.42}
-              scale={["0:00", "0:30", "1:00", "1:30", "2:00"]}
+            <SampleReport
+              copy={t.sampleUi}
+              issues={[0.18, 0.31, 0.62, 0.86].map((at, i) => ({ at, ...t.markers[i] }))}
+              totalSeconds={120}
+              wpm={142}
+              locale={locale}
             />
-            <div>
-              {t.markers.map((marker) => (
-                <FeedbackMarker key={marker.time} time={marker.time} title={marker.title} tip={marker.tip} />
-              ))}
-            </div>
           </figure>
         </section>
 
@@ -375,7 +375,7 @@ export default async function Home() {
             {method.get.map(([title, body], i) => {
               const Icon = BENEFIT_ICONS[i % BENEFIT_ICONS.length];
               return (
-                <li key={title} className="row-hover flex items-start gap-5 border-t-2 border-ink-primary py-7 last:border-b-2">
+                <li key={title} className="flex items-start gap-5 border-t-2 border-ink-primary py-7 last:border-b-2">
                   <span className={`grid size-14 shrink-0 place-items-center rounded-xl border-2 border-ink-primary text-ink-primary shadow-[3px_3px_0_0_var(--shadow-hard)] ${BENEFIT_COLORS[i % BENEFIT_COLORS.length]}`}>
                     <Icon className="size-6" />
                   </span>

@@ -2,6 +2,7 @@ import bank from "../../../../../shared/questions/bank.json";
 
 import { loadPlanUsage } from "@/lib/db/plan-state";
 import { getLocale } from "@/lib/i18n/server";
+import { ROLE_MAX_LENGTH } from "@/lib/practice/role";
 import { quickStartExplanation } from "@/lib/practice/setup";
 import { createClient } from "@/lib/supabase/server";
 
@@ -17,11 +18,13 @@ export async function generateMetadata() {
 }
 
 export default async function PracticePage(props: PageProps<"/practice">) {
-  const quick = (await props.searchParams).quick !== undefined;
+  const query = await props.searchParams;
+  const quick = query.quick !== undefined;
+  const initialRole = typeof query.role === "string" ? query.role.slice(0, ROLE_MAX_LENGTH) : undefined;
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getUser();
   const [{ data: profile }, usage] = await Promise.all([
-    supabase.from("profiles").select("preferred_language").eq("id", auth.user?.id ?? "").maybeSingle(),
+    supabase.from("profiles").select("preferred_language, job_field").eq("id", auth.user?.id ?? "").maybeSingle(),
     loadPlanUsage(supabase),
   ]);
   const locale = await getLocale();
@@ -43,6 +46,8 @@ export default async function PracticePage(props: PageProps<"/practice">) {
       </header>
       <SetupForm
         quick={quick}
+        initialRole={initialRole}
+        field={typeof profile?.job_field === "string" && profile.job_field ? profile.job_field : "IT"}
         language={profile?.preferred_language === "en" ? "en" : "id"}
         enums={{ roles, levels, question_sets }}
         usage={usage}

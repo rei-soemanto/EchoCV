@@ -233,11 +233,6 @@
   border: 2px solid var(--ink-primary);
   border-radius: var(--radius-lg);
   box-shadow: 4px 4px 0 var(--shadow-hard);
-  transition: transform 180ms cubic-bezier(0.23, 1, 0.32, 1), box-shadow 180ms cubic-bezier(0.23, 1, 0.32, 1);
-}
-.sheet-lift:hover {
-  transform: translate(-2px, -2px) rotate(-0.4deg);
-  box-shadow: 8px 8px 0 var(--shadow-hard);
 }
 .sheet-ruled {
   background-image: repeating-linear-gradient(
@@ -353,7 +348,6 @@
 @media (prefers-reduced-motion: reduce) {
   .rec-dot { animation: none; }
   .page-in { animation: none; }
-  .sheet, .sheet-lift:hover { transition: none; transform: none; }
 }
 
 @keyframes wave {
@@ -428,10 +422,6 @@
   line-height: 0.9;
   letter-spacing: -0.035em;
 }
-@media (hover: hover) {
-  .row-hover { transition: padding-left 240ms cubic-bezier(0.23, 1, 0.32, 1); }
-  .row-hover:hover { padding-left: 14px; }
-}
 
 .band { border-block: 2px solid var(--ink-primary); position: relative; overflow: hidden; }
 .band-yellow { background: var(--pop-yellow); }
@@ -481,18 +471,16 @@
   50% { transform: translateY(-14px) rotate(calc(var(--r, 0deg) + 4deg)); }
 }
 @keyframes spin-slow { to { transform: rotate(360deg); } }
-@keyframes marquee-run { to { transform: translateX(-50%); } }
 @media (prefers-reduced-motion: no-preference) {
   .float { animation: float-y 5s ease-in-out infinite; }
   .float-b { animation-duration: 6.5s; animation-delay: -2s; }
   .spin-slow { animation: spin-slow 28s linear infinite; }
-  .marquee-track { animation: marquee-run 38s linear infinite; }
 }
-.marquee-track { display: flex; width: max-content; gap: 16px; padding-inline: 8px; }
+a.pop-chip, button.pop-chip { cursor: pointer; transition: transform 140ms cubic-bezier(0.23, 1, 0.32, 1), box-shadow 140ms cubic-bezier(0.23, 1, 0.32, 1); }
 @media (hover: hover) {
-  .pop-card { transition: transform 180ms cubic-bezier(0.23, 1, 0.32, 1), box-shadow 180ms cubic-bezier(0.23, 1, 0.32, 1); }
-  .pop-card:hover { transform: translate(-3px, -3px); box-shadow: 9px 9px 0 var(--shadow-hard); }
+  a.pop-chip:hover, button.pop-chip:hover { transform: translate(-2px, -2px); box-shadow: 5px 5px 0 var(--shadow-hard); }
 }
+a.pop-chip:active, button.pop-chip:active { transform: translate(1px, 1px); box-shadow: 1px 1px 0 var(--shadow-hard); }
 
 .band-forest { background: var(--surface-accent); color: var(--ink-on-accent); }
 .band-forest::before { background-image: radial-gradient(rgb(251 249 244 / 0.16) 1.5px, transparent 1.5px) !important; }

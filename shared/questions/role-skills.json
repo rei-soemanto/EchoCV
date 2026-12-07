@@ -1,6 +1,6 @@
 {
   "source": "kalibrr.com public job postings",
-  "scraped_on": "2026-12-06",
+  "scraped_on": "2026-12-07",
   "roles": {
     "software engineer": {
       "postings": 8,
@@ -594,6 +594,466 @@
         {
           "skill": "communication",
           "share": 0.38
+        }
+      ]
+    },
+    "accountant": {
+      "postings": 8,
+      "skills": [
+        {
+          "skill": "accounting",
+          "share": 1.0
+        },
+        {
+          "skill": "excel",
+          "share": 0.88
+        },
+        {
+          "skill": "audit",
+          "share": 0.62
+        },
+        {
+          "skill": "tax",
+          "share": 0.5
+        },
+        {
+          "skill": "reporting",
+          "share": 0.5
+        },
+        {
+          "skill": "accounts payable",
+          "share": 0.38
+        },
+        {
+          "skill": "accounts receivable",
+          "share": 0.38
+        },
+        {
+          "skill": "attention to detail",
+          "share": 0.38
+        },
+        {
+          "skill": "payroll",
+          "share": 0.25
+        },
+        {
+          "skill": "communication",
+          "share": 0.25
+        },
+        {
+          "skill": "financial reporting",
+          "share": 0.25
+        },
+        {
+          "skill": "administration",
+          "share": 0.25
+        }
+      ]
+    },
+    "finance": {
+      "postings": 8,
+      "skills": [
+        {
+          "skill": "accounting",
+          "share": 0.88
+        },
+        {
+          "skill": "communication",
+          "share": 0.5
+        },
+        {
+          "skill": "tax",
+          "share": 0.38
+        },
+        {
+          "skill": "attention to detail",
+          "share": 0.38
+        },
+        {
+          "skill": "reporting",
+          "share": 0.38
+        },
+        {
+          "skill": "audit",
+          "share": 0.25
+        },
+        {
+          "skill": "accounts payable",
+          "share": 0.25
+        },
+        {
+          "skill": "accounts receivable",
+          "share": 0.25
+        },
+        {
+          "skill": "administration",
+          "share": 0.25
+        },
+        {
+          "skill": "excel",
+          "share": 0.25
+        }
+      ]
+    },
+    "digital marketing": {
+      "postings": 8,
+      "skills": [
+        {
+          "skill": "sales",
+          "share": 1.0
+        },
+        {
+          "skill": "digital marketing",
+          "share": 0.75
+        },
+        {
+          "skill": "communication",
+          "share": 0.38
+        },
+        {
+          "skill": "social media",
+          "share": 0.38
+        },
+        {
+          "skill": "seo",
+          "share": 0.38
+        },
+        {
+          "skill": "brand",
+          "share": 0.38
+        },
+        {
+          "skill": "campaign",
+          "share": 0.25
+        }
+      ]
+    },
+    "sales": {
+      "postings": 8,
+      "skills": [
+        {
+          "skill": "sales",
+          "share": 1.0
+        },
+        {
+          "skill": "communication",
+          "share": 0.5
+        },
+        {
+          "skill": "negotiation",
+          "share": 0.5
+        },
+        {
+          "skill": "brand",
+          "share": 0.38
+        },
+        {
+          "skill": "excel",
+          "share": 0.38
+        },
+        {
+          "skill": "procurement",
+          "share": 0.25
+        }
+      ]
+    },
+    "human resources": {
+      "postings": 8,
+      "skills": [
+        {
+          "skill": "training",
+          "share": 0.5
+        },
+        {
+          "skill": "excel",
+          "share": 0.38
+        },
+        {
+          "skill": "communication",
+          "share": 0.38
+        },
+        {
+          "skill": "leadership",
+          "share": 0.38
+        },
+        {
+          "skill": "recruitment",
+          "share": 0.38
+        },
+        {
+          "skill": "stakeholder",
+          "share": 0.25
+        },
+        {
+          "skill": "microsoft office",
+          "share": 0.25
+        },
+        {
+          "skill": "attention to detail",
+          "share": 0.25
+        },
+        {
+          "skill": "administration",
+          "share": 0.25
+        },
+        {
+          "skill": "teamwork",
+          "share": 0.25
+        },
+        {
+          "skill": "logistics",
+          "share": 0.25
+        }
+      ]
+    },
+    "customer service": {
+      "postings": 8,
+      "skills": [
+        {
+          "skill": "customer service",
+          "share": 1.0
+        },
+        {
+          "skill": "communication",
+          "share": 0.75
+        },
+        {
+          "skill": "english",
+          "share": 0.38
+        },
+        {
+          "skill": "negotiation",
+          "share": 0.25
+        },
+        {
+          "skill": "customer satisfaction",
+          "share": 0.25
+        },
+        {
+          "skill": "presentation",
+          "share": 0.25
+        },
+        {
+          "skill": "attention to detail",
+          "share": 0.25
+        }
+      ]
+    },
+    "teacher": {
+      "postings": 8,
+      "skills": [
+        {
+          "skill": "training",
+          "share": 1.0
+        },
+        {
+          "skill": "english",
+          "share": 1.0
+        },
+        {
+          "skill": "communication",
+          "share": 0.38
+        },
+        {
+          "skill": "curriculum",
+          "share": 0.38
+        },
+        {
+          "skill": "classroom management",
+          "share": 0.25
+        },
+        {
+          "skill": "reporting",
+          "share": 0.25
+        }
+      ]
+    },
+    "nurse": {
+      "postings": 1,
+      "skills": [
+        {
+          "skill": "communication",
+          "share": 1.0
+        },
+        {
+          "skill": "nursing",
+          "share": 1.0
+        },
+        {
+          "skill": "clinical",
+          "share": 1.0
+        },
+        {
+          "skill": "presentation",
+          "share": 1.0
+        }
+      ]
+    },
+    "hotel": {
+      "postings": 8,
+      "skills": [
+        {
+          "skill": "communication",
+          "share": 0.5
+        },
+        {
+          "skill": "attention to detail",
+          "share": 0.5
+        },
+        {
+          "skill": "inventory",
+          "share": 0.38
+        },
+        {
+          "skill": "customer service",
+          "share": 0.25
+        },
+        {
+          "skill": "sales",
+          "share": 0.25
+        },
+        {
+          "skill": "brand",
+          "share": 0.25
+        },
+        {
+          "skill": "reporting",
+          "share": 0.25
+        },
+        {
+          "skill": "leadership",
+          "share": 0.25
+        }
+      ]
+    },
+    "manufacturing": {
+      "postings": 8,
+      "skills": [
+        {
+          "skill": "communication",
+          "share": 0.75
+        },
+        {
+          "skill": "english",
+          "share": 0.5
+        },
+        {
+          "skill": "inventory",
+          "share": 0.38
+        },
+        {
+          "skill": "presentation",
+          "share": 0.38
+        },
+        {
+          "skill": "reporting",
+          "share": 0.38
+        },
+        {
+          "skill": "accounting",
+          "share": 0.38
+        },
+        {
+          "skill": "sales",
+          "share": 0.38
+        },
+        {
+          "skill": "training",
+          "share": 0.25
+        },
+        {
+          "skill": "supply chain",
+          "share": 0.25
+        },
+        {
+          "skill": "procurement",
+          "share": 0.25
+        },
+        {
+          "skill": "leadership",
+          "share": 0.25
+        },
+        {
+          "skill": "safety",
+          "share": 0.25
+        }
+      ]
+    },
+    "operations": {
+      "postings": 8,
+      "skills": [
+        {
+          "skill": "communication",
+          "share": 0.62
+        },
+        {
+          "skill": "english",
+          "share": 0.62
+        },
+        {
+          "skill": "accounting",
+          "share": 0.5
+        },
+        {
+          "skill": "sales",
+          "share": 0.38
+        },
+        {
+          "skill": "excel",
+          "share": 0.38
+        },
+        {
+          "skill": "inventory",
+          "share": 0.25
+        },
+        {
+          "skill": "supply chain",
+          "share": 0.25
+        },
+        {
+          "skill": "logistics",
+          "share": 0.25
+        },
+        {
+          "skill": "reporting",
+          "share": 0.25
+        },
+        {
+          "skill": "attention to detail",
+          "share": 0.25
+        }
+      ]
+    },
+    "admin": {
+      "postings": 8,
+      "skills": [
+        {
+          "skill": "administration",
+          "share": 0.88
+        },
+        {
+          "skill": "excel",
+          "share": 0.75
+        },
+        {
+          "skill": "communication",
+          "share": 0.38
+        },
+        {
+          "skill": "microsoft office",
+          "share": 0.38
+        },
+        {
+          "skill": "attention to detail",
+          "share": 0.38
+        },
+        {
+          "skill": "sales",
+          "share": 0.38
+        },
+        {
+          "skill": "time management",
+          "share": 0.25
         }
       ]
     }

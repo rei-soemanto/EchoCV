@@ -1,6 +1,7 @@
 import bank from "../../../../shared/questions/bank.json";
 import { ageOn, MINIMUM_AGE } from "@/lib/age";
 import type { Language } from "@/lib/db/sessions";
+import { normalizeField } from "@/lib/practice/role";
 
 export const STATUSES = ["student", "fresh_graduate", "employed", "looking_for_work"] as const;
 
@@ -43,9 +44,8 @@ export function parseProfileRequest(
   if (!STATUSES.includes(input.status as (typeof STATUSES)[number])) {
     return invalid(`status must be one of: ${STATUSES.join(", ")}.`);
   }
-  if (!bank.enums.job_fields.includes(input.job_field as string)) {
-    return invalid(`job_field must be one of: ${bank.enums.job_fields.join(", ")}.`);
-  }
+  const jobField = normalizeField(input.job_field);
+  if (jobField === null) return invalid("job_field must be 2 to 60 letters, numbers or common punctuation.");
   if (!bank.enums.languages.includes(input.preferred_language as string)) {
     return invalid(`preferred_language must be one of: ${bank.enums.languages.join(", ")}.`);
   }
@@ -74,7 +74,7 @@ export function parseProfileRequest(
         full_name: fullName,
         date_of_birth: input.date_of_birth,
         status: input.status as (typeof STATUSES)[number],
-        job_field: input.job_field as string,
+        job_field: jobField,
         preferred_language: input.preferred_language as Language,
       },
       consents: {

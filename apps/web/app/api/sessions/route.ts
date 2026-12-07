@@ -1,5 +1,5 @@
 import { generateRoleQuestions } from "@/lib/llm/role-questions";
-import { parseSessionRequest, pickQuestions, QUESTIONS_PER_SESSION, usesKnownRole } from "@/lib/db/sessions";
+import { parseSessionRequest, pickQuestions, QUESTIONS_PER_SESSION, needsWrittenQuestions } from "@/lib/db/sessions";
 import { skillsForRole } from "@/lib/practice/role-skills";
 import { createClient } from "@/lib/supabase/server";
 
@@ -14,13 +14,14 @@ export async function POST(request: Request) {
 
   const wanted = parsed.value;
   const generated =
-    wanted.question_set === "role_specific" && !wanted.quick_start && !usesKnownRole(wanted.role)
+    needsWrittenQuestions(wanted)
       ? await generateRoleQuestions(
           wanted.role,
           wanted.level,
           wanted.language,
-          skillsForRole(wanted.role),
+          skillsForRole(wanted.role, wanted.job_field),
           QUESTIONS_PER_SESSION,
+          { field: wanted.job_field, questionSet: wanted.question_set },
         ).catch(() => null)
       : null;
   const questions = generated ?? pickQuestions(wanted);

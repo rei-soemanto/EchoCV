@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { pickQuestions, parseSessionRequest } from "@/lib/db/sessions";
-import { closestRole, normalizeRole } from "@/lib/practice/role";
+import { needsWrittenQuestions, pickQuestions, parseSessionRequest } from "@/lib/db/sessions";
+import { closestRole, isItField, normalizeField, normalizeRole } from "@/lib/practice/role";
 
 const base = { job_field: "IT", level: "fresh_graduate", language: "en", question_set: "role_specific", mode: "live" };
 
@@ -67,5 +67,36 @@ describe("custom role sessions", () => {
       if (!parsed.ok) throw new Error("expected ok");
       expect(pickQuestions(parsed.value).length).toBeGreaterThan(0);
     }
+  });
+});
+
+describe("normalizeField", () => {
+  it("keeps any industry text and maps IT names to IT", () => {
+    expect(normalizeField("  Finance  ")).toBe("Finance");
+    expect(normalizeField("Teknologi Informasi")).toBe("IT");
+    expect(isItField(normalizeField("information technology") ?? "")).toBe(true);
+  });
+  it("rejects empty, long and unsafe text", () => {
+    expect(normalizeField("")).toBeNull();
+    expect(normalizeField("x".repeat(61))).toBeNull();
+    expect(normalizeField("<b>")).toBeNull();
+    expect(normalizeField(7)).toBeNull();
+  });
+});
+
+describe("non-IT sessions", () => {
+  it("accept a typed industry and skip bank role questions", () => {
+    const parsed = parseSessionRequest({ ...base, job_field: "Healthcare", role: "Nurse" });
+    expect(parsed).toMatchObject({ ok: true, value: { job_field: "Healthcare" } });
+    expect(needsWrittenQuestions({ ...base, job_field: "Healthcare", role: "Nurse", quick_start: false })).toBe(true);
+    expect(needsWrittenQuestions({ ...base, role: "Backend developer", quick_start: false })).toBe(false);
+    expect(needsWrittenQuestions({ ...base, role: "Flutter Engineer", quick_start: false })).toBe(true);
+    expect(needsWrittenQuestions({ ...base, job_field: "Healthcare", role: "Nurse", quick_start: true })).toBe(false);
+  });
+  it("fall back to general questions without IT wording", () => {
+    const picked = pickQuestions({ ...base, job_field: "Healthcare", role: "Nurse", question_set: "behavioral", level: "fresh_graduate", quick_start: false } as never, () => 0.5);
+    expect(picked.length).toBeGreaterThan(0);
+    expect(picked.every((question) => !/technolog|software|\bIT\b/i.test(question.question_text))).toBe(true);
+    expect(pickQuestions({ ...base, job_field: "Healthcare", role: "Nurse", question_set: "role_specific", quick_start: false } as never)).toEqual([]);
   });
 });

@@ -11,8 +11,13 @@ function tokens(text: string): string[] {
     .filter(Boolean);
 }
 
-export function skillsForRole(role: string, limit = 8): string[] {
-  const wanted = new Set(tokens(role));
+export function skillsForRole(role: string, field = "", limit = 8): string[] {
+  const fromRole = matchSkills(role, limit);
+  return fromRole.length || !field || field === "IT" ? fromRole : matchSkills(field, limit);
+}
+
+function matchSkills(text: string, limit: number): string[] {
+  const wanted = new Set(tokens(text));
   let best: Entry | null = null;
   let bestScore = 0;
   for (const [name, entry] of ENTRIES) {

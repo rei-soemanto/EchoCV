@@ -1,0 +1,114 @@
+{
+  "version": "0.1.0",
+  "note": "Words and phrases that weaken an interview answer, with a kind tip for each. Draft list written from common interview guidance; review it before relying on it. A phrase is matched as whole words, in either language, in any session (BR-27). Words that are already counted as fillers in shared/labels.json and swear words in shared/inappropriate-words.json are not repeated here. How much a found phrase lowers relevance lives in shared/rubric.json (wordsToAvoid).",
+  "entries": [
+    {
+      "key": "dont_know",
+      "label": { "id": "\"tidak tahu\"", "en": "\"I don't know\"" },
+      "phrases": {
+        "id": ["tidak tahu", "nggak tahu", "enggak tahu", "gak tahu", "ga tahu", "nggak tau", "gak tau", "ga tau", "entahlah"],
+        "en": ["i don't know", "i do not know", "no idea", "i have no clue"]
+      },
+      "tip": {
+        "id": "Daripada berhenti di \"tidak tahu\", ceritakan cara Anda akan mencari jawabannya.",
+        "en": "Instead of stopping at \"I don't know\", say how you would find the answer."
+      }
+    },
+    {
+      "key": "vague",
+      "label": { "id": "\"kayaknya\", \"terserah\"", "en": "\"kind of\", \"I guess\"" },
+      "phrases": {
+        "id": ["kayaknya", "terserah", "ya begitulah", "gitulah pokoknya"],
+        "en": ["kind of", "sort of", "i guess", "and stuff", "or whatever", "or something like that"]
+      },
+      "tip": {
+        "id": "Kata yang ragu-ragu membuat jawaban terdengar kurang yakin. Sebutkan faktanya secara langsung.",
+        "en": "Hedging words make an answer sound unsure. State the fact directly."
+      }
+    },
+    {
+      "key": "only_just",
+      "label": { "id": "\"saya cuma\"", "en": "\"I'm just a\"" },
+      "phrases": {
+        "id": ["saya cuma", "aku cuma", "saya hanya mahasiswa", "cuma mahasiswa", "hanya mahasiswa", "cuma fresh graduate", "hanya fresh graduate"],
+        "en": ["i'm just a", "i am just a", "i'm only a", "i am only a", "just a student", "only a student", "just a fresh graduate"]
+      },
+      "tip": {
+        "id": "Jangan mengecilkan diri sendiri. Sebutkan apa yang sudah Anda kerjakan, sekecil apa pun.",
+        "en": "Do not undersell yourself. Say what you have done, however small."
+      }
+    },
+    {
+      "key": "cannot",
+      "label": { "id": "\"saya payah\"", "en": "\"I'm bad at\"" },
+      "phrases": {
+        "id": ["saya payah", "saya tidak pandai", "saya nggak bisa apa-apa", "saya tidak bisa apa-apa", "saya bodoh"],
+        "en": ["i'm bad at", "i am bad at", "i'm terrible at", "i am terrible at", "i'm not good at", "i am not good at", "i suck at"]
+      },
+      "tip": {
+        "id": "Ceritakan apa yang sedang Anda pelajari dan kemajuannya, bukan hanya kekurangannya.",
+        "en": "Say what you are learning and the progress you made, not only the gap."
+      }
+    },
+    {
+      "key": "blame",
+      "label": { "id": "\"benci\"", "en": "\"I hate\"" },
+      "phrases": {
+        "id": ["saya benci", "aku benci", "membenci", "bos saya jahat", "atasan saya jahat", "teman saya malas", "bukan salah saya"],
+        "en": ["i hate", "i hated", "my boss was terrible", "my boss was bad", "not my fault", "they were lazy"]
+      },
+      "tip": {
+        "id": "Hindari menyalahkan orang lain. Ceritakan situasinya dengan netral, lalu apa yang Anda lakukan.",
+        "en": "Avoid blaming others. Describe the situation neutrally, then what you did."
+      }
+    },
+    {
+      "key": "cliche_weakness",
+      "label": { "id": "\"perfeksionis\"", "en": "\"perfectionist\"" },
+      "phrases": {
+        "id": ["perfeksionis", "tidak punya kelemahan", "nggak punya kelemahan", "gak punya kelemahan", "tidak ada kelemahan", "gila kerja"],
+        "en": ["perfectionist", "workaholic", "no weaknesses", "i work too hard", "i have no weakness", "i don't have any weakness", "i don't have any weaknesses"]
+      },
+      "tip": {
+        "id": "Jawaban ini sudah terlalu sering dipakai. Sebutkan kelemahan yang nyata dan cara Anda memperbaikinya.",
+        "en": "This answer is overused. Name a real weakness and what you do to improve it."
+      }
+    },
+    {
+      "key": "money_first",
+      "label": { "id": "\"yang penting kerja\"", "en": "\"I just need a job\"" },
+      "phrases": {
+        "id": ["demi gaji", "butuh uang", "butuh duit", "yang penting kerja", "asal kerja", "apa saja boleh", "kerja apa saja"],
+        "en": ["for the money", "i just need a job", "i need the money", "any job is fine", "any job will do"]
+      },
+      "tip": {
+        "id": "Hubungkan alasan Anda dengan peran ini: apa yang ingin Anda pelajari atau sumbangkan.",
+        "en": "Connect your reason to this role: what you want to learn or contribute."
+      }
+    },
+    {
+      "key": "slang",
+      "label": { "id": "\"gue\", \"bro\"", "en": "\"bro\", \"dude\"" },
+      "phrases": {
+        "id": ["gue", "gua", "elo", "elu", "sob"],
+        "en": ["bro", "dude", "you guys know", "gonna be honest"]
+      },
+      "tip": {
+        "id": "Sapaan santai kurang cocok untuk wawancara. Pakai \"saya\" dan sapaan yang sopan.",
+        "en": "Casual address does not fit an interview. Use polite, neutral words."
+      }
+    },
+    {
+      "key": "honestly",
+      "label": { "id": "\"jujur saja\"", "en": "\"to be honest\"" },
+      "phrases": {
+        "id": ["jujur saja", "jujur aja", "kalau boleh jujur", "sebenarnya sih"],
+        "en": ["to be honest", "honestly speaking", "frankly speaking", "to tell you the truth"]
+      },
+      "tip": {
+        "id": "Ungkapan ini memberi kesan jawaban lain kurang jujur. Langsung saja sampaikan isinya.",
+        "en": "This phrase suggests your other answers were less honest. Just say the point."
+      }
+    }
+  ]
+}

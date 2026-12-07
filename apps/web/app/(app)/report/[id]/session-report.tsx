@@ -10,6 +10,7 @@ import { useEffect, useState } from "react";
 
 import { FastParts, type FastPartsCopy } from "@/components/fast-parts";
 import { FeedbackMarker, PaceMeter, TimecodeTape } from "@/components/report-parts";
+import { WordsToAvoidTips } from "@/components/words-to-avoid-tips";
 import { Badge } from "@/components/ui/badge";
 import { estimate, ProgressBar, useElapsed } from "@/components/ui/progress-bar";
 import { buttonVariants } from "@/components/ui/button";
@@ -35,16 +36,21 @@ import {
 import { useLocale } from "@/lib/i18n/client";
 import { defineCopy, type Locale } from "@/lib/i18n/locale";
 import { METHOD_COPY } from "@/lib/method-copy";
+import { wordsToAvoid } from "@/lib/scoring/words-to-avoid";
 
 const LABELS: Record<Locale, Record<string, string>> = {
   id: {
     ...Object.fromEntries(rubric.dimensions.map((d) => [d.id, d.label.id])),
     word_choice: "Pilihan kata",
+    words_to_avoid: "Kata yang sebaiknya dihindari",
+    role_keywords: "Kata kunci peran",
     relevance: "Relevansi",
   },
   en: {
     ...Object.fromEntries(rubric.dimensions.map((d) => [d.id, d.label.en])),
     word_choice: "Word choice",
+    words_to_avoid: "Word to avoid",
+    role_keywords: "Role keywords",
     relevance: "Relevance",
   },
 };
@@ -476,6 +482,7 @@ export function SessionReport({
   const best = strongest(report);
   const outfit = sessionClothing(report.answers)?.label;
   const summary = reportSummary(report, labels, fillerTarget, locale);
+  const heard = [...new Set(report.answers.flatMap((answer) => wordsToAvoid(answer.speechMetrics, locale).map((word) => word.key)))];
 
   return (
     <div className="flex flex-col gap-10">
@@ -587,6 +594,7 @@ export function SessionReport({
         {report.answers.map((answer) => (
           <Answer key={answer.answerIndex} report={report} answer={answer} sessionId={sessionId} />
         ))}
+        <WordsToAvoidTips locale={locale} heard={heard} />
       </section>
 
       <Section title={t.perAspect}>

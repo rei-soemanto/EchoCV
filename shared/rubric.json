@@ -1,8 +1,10 @@
 {
-  "version": "0.4.0",
+  "version": "0.5.0",
   "note": "Placeholder weights. Smile is feedback only and never counts in the overall score (BR-09). Calibrate against HR practitioner ratings in ml/eval before relying on the overall score.",
   "offTopic": { "relevanceBelow": 30 },
   "inappropriateLanguage": { "clarityMax": 50 },
+  "roleKeywords": { "questionSets": ["role_specific"], "limit": 8, "minUsed": 1, "maxNamed": 4, "relevancePenalty": 15 },
+  "wordsToAvoid": { "relevancePenaltyEach": 5, "relevancePenaltyMax": 15 },
   "clarity": {
     "articulation": { "minConfidence": 0.45, "idealMaxPct": 5.9, "zeroPct": 20 },
     "regionalLanguage": { "idealMaxPct": 0, "zeroPct": 9.5 },

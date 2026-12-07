@@ -1,11 +1,23 @@
 # EchoCV
 
-AI interview coach for Indonesian IT students and fresh graduates. It gives feedback on how an
-answer is delivered in Indonesian or English (eye contact, posture, smile, filler words, pace,
-pauses, voice) and on the answer's content.
+AI interview coach for Indonesian students and fresh graduates. It gives practice feedback on how
+an answer is delivered in Indonesian or English (eye contact, posture, smile, filler words, pace,
+pauses, voice) and on the answer's content (STAR structure, relevance, clarity). Users practise
+live on their webcam, where video never leaves the browser, or upload a recorded answer.
 
-- Architecture: [docs/superpowers/specs/2026-10-06-echocv-architecture-design.md](docs/superpowers/specs/2026-10-06-echocv-architecture-design.md)
-- Tech stack and datasets research: [docs/tech-stack-and-datasets.md](docs/tech-stack-and-datasets.md)
+Try it at https://echocv-beta.vercel.app or https://echocv.ked.my.id.
+
+## Documentation
+
+| Document | What it covers |
+|---|---|
+| [User guide (English)](docs/user-guide/en.md) · [Panduan pengguna (Indonesia)](docs/user-guide/id.md) | How to use EchoCV, step by step, with screenshots |
+| [Architecture](docs/architecture.md) | How the system is built: flows, services, data, privacy, deployment |
+| [Model report](docs/model-report-v1.md) | How well each model works, measured on the team's recordings, and its known gaps |
+| [Cost and pricing](docs/pm/hpp-and-pricing.md) | Cost of a practice session, plan prices and break-even point |
+| [Test plan](docs/qa/test-plan.md) · [Test matrix](docs/qa/test-matrix.md) | Acceptance tests and the browser and webcam matrix |
+| [Design QA](docs/design/qa.md) · [User testing](docs/usability/round-1-results.md) | Design checks against Figma and the user testing results |
+| [First architecture design](docs/superpowers/specs/2026-10-06-echocv-architecture-design.md) · [Tech stack research](docs/tech-stack-and-datasets.md) | The original design and research, before development |
 
 ## Repository layout
 
@@ -13,10 +25,11 @@ pauses, voice) and on the answer's content.
 |---|---|---|
 | `apps/web` | Next.js app: UI, API routes, in-browser vision | pnpm, Vitest, Playwright |
 | `services/speech` | FastAPI speech service (VAD, ASR, prosody, upload-mode vision) | uv, Python 3.12, pytest |
-| `ml` | YOLO training, Whisper fine-tune notebooks, score calibration | uv, Python 3.12, CUDA torch |
+| `ml` | Model training, calibration and evaluation | uv, Python 3.12, CUDA torch |
 | `supabase` | Supabase config and SQL migrations (database, row-level security, storage buckets) | Supabase CLI |
-| `shared` | Rubric, labels and JSON Schemas used by web and speech | pnpm package `@echocv/shared` |
-| `docs` | Design docs, data-collection protocol, consent form | — |
+| `shared` | Rubric, labels, thresholds, settings, question bank and JSON Schemas used by web and speech | pnpm package `@echocv/shared` |
+| `tools` | Scraper of public job postings that collects the skills each role asks for | uv, Python 3.12 |
+| `docs` | User guide, architecture, model report, test, design and project documents | — |
 
 ## Prerequisites
 
@@ -53,28 +66,6 @@ uv run pytest
 Model weights (use the Hugging Face Hub), datasets, interview recordings and `.env` files. The
 `.gitignore` covers these; check `git status` before committing.
 
-## Week-1 checklist
-
-Build checks:
-- [ ] `cd services/speech && uv sync --group ml`, then confirm
-      `uv run python -c "import mediapipe, faster_whisper, silero_vad, librosa"` works on 3.12.
-- [ ] `cd ml && uv sync`, then confirm `torch.cuda.is_available()` is `True` on the RTX 3050 Ti.
-- [ ] faster-whisper large-v3-turbo int8 runs on CUDA (needs the CUDA 12 cuBLAS + cuDNN 9 DLLs on
-      Windows) and on CPU as a fallback.
-- [ ] Benchmark MediaPipe Face Landmarker + yolo26n-pose together in the browser on the slowest
-      team laptop.
-- [ ] In Colab: LiteRT `w8a32` export of yolo26n-pose; check the `nms` / end-to-end output.
-
-Data and admin:
-- [ ] Send gated dataset requests through the supervising lecturer (MIT Interview, MA-52, IMED,
-      DIKE-Face).
-- [ ] Draft the consent form and data-collection protocol (`docs/`), and the bilingual question bank.
-- [ ] Start recording mock interviews.
-
-Team decisions (architecture doc §5):
-- [ ] Database / auth / storage provider.
-- [ ] Licence and repo visibility (Ultralytics YOLO is AGPL-3.0).
-
 ## Features
 
 | Feature | Status |
@@ -94,8 +85,8 @@ Team decisions (architecture doc §5):
 | Bilingual interview question bank for the MVP (81 questions across all roles and levels) | Done |
 | Starting, finishing and cancelling a practice session with its questions | Done |
 | Sign in with Google or an email link, with first-time profile and consent | Done |
-| Sign-in and sign-up pages with profile, age check and consents | In progress |
-| Password sign-in with an emailed code and remember me | In progress |
+| Sign-in and sign-up pages with profile, age check and consents | Done |
+| Password sign-in with an emailed code and remember me | Done |
 | Changing the password from Settings and privacy, confirmed with an emailed code | Done |
 | Backend connection to the speech service | Done |
 | Polish and bilingual UI with a bolder look, animated landing page and stickers | Done |
@@ -104,7 +95,7 @@ Team decisions (architecture doc §5):
 | Uploading an answer's audio and analysing its speech | Done |
 | Session report with delivery and content scores | Done |
 | Uploading an answer video with a processing status | Done |
-| Upload page with upload progress and analysis status per question | In progress |
+| Upload page with upload progress and analysis status per question | Done |
 | Upload analysis that keeps running after the user leaves, with a reason for each failure | Done |
 | Practice history with score trends and the weakest aspect | Done |
 | Download my data, delete my account and change consent | Done |
@@ -120,14 +111,14 @@ Team decisions (architecture doc §5):
 | Speech service hosted on Google Cloud Run in Jakarta | Done |
 | More accurate transcripts and a faster start of a practice session | Done |
 | Web app hosted on Vercel at echocv-beta.vercel.app | Done |
-| Web app self-hosted at echocv.ked.my.id, with automatic deployment from GitHub Actions | In progress |
-| Live practice from session setup through calibration and the interview room to analysed answers | In progress |
-| Quick start: a one-question "introduce yourself" session | In progress |
+| Web app self-hosted at echocv.ked.my.id, with automatic deployment from GitHub Actions | Done |
+| Live practice from session setup through calibration and the interview room to analysed answers | Done |
+| Quick start: a one-question "introduce yourself" session | Done |
 | Real practice history on the dashboard, history and progress pages, and the privacy page | Done |
 | Landing page with the plans | Done |
-| Plans page and Midtrans sandbox checkout with activation status | In progress |
+| Plans page and Midtrans sandbox checkout with activation status | Done |
 | Midtrans sandbox checkout, payment webhook and current-plan API | Done |
-| Report page with scores, time-stamped tips, transcripts and answer content feedback | In progress |
+| Report page with scores, time-stamped tips, transcripts and answer content feedback | Done |
 | Final design QA of both practice flows and the design walkthrough for the MVP demo | Done |
 | Design QA of the implemented pages against the Figma design | Done |
 | Fixes from the MVP regression test: fair scores for off-topic answers, word choice, fastest stretch, skipped questions, PDF data copy and faster analysis | Done |
@@ -143,6 +134,7 @@ Team decisions (architecture doc §5):
 | Final model report: vision models on seven people and filler detection on real speech | Done |
 | Dark theme from the design system's night colours, following the device or the user's choice | Done |
 | Role keywords and words to avoid: both checked in each answer, named in the report and counted in relevance | Done |
+| Project documentation: user guide in Indonesian and English, final architecture and a documentation index | Done |
 
 ## Progress so far
 
@@ -227,6 +219,7 @@ Team decisions (architecture doc §5):
 - The model report (`docs/model-report-v1.md`) is now final. It adds filler detection measured on real speech through the same settings the speech service uses: about 9 in 10 fillers are found (F1 0.84 overall, 0.97 in English, 0.78 in Indonesian) on one team member's hand-corrected answers. It also lists the known gaps of each model, and notes that the browser runs every vision model with ONNX Runtime Web.
 - The whole app now has a dark theme built from the design system's night colours. It follows the device's light or dark setting by default; a sun and moon button in the sidebar, the top bar, the landing page and the sign-in page switches it in one click, and Settings and privacy has a Match my device, Light or Dark choice saved in the browser. The page opens in the right theme with no white flash, and the bright colour bands, stickers and badges keep their colours with dark text so they stay readable.
 - The report now checks each answer's wording against the role. In a role-specific session, an answer that mentions none of the skills job postings ask for most for that role (from the skills the job scraper collected, named in Indonesian and English in `shared/questions/role-keywords.json`) gets a note naming a few of them, and its relevance goes down. A bilingual list of words and phrases to avoid in an interview (`shared/questions/words-to-avoid.json`), such as "I don't know", "I'm just a student" or "to be honest", is shown as tips on the practice setup page and in the report; each one heard in an answer is marked at its moment with its tip and lowers relevance a little, up to a limit. Both amounts live in `shared/rubric.json`, neither can make an answer count as off-topic, delivery and STAR scores never change, and roles without collected skills are not checked. The words to avoid list is a first draft to be reviewed.
+- The project documentation is complete. A user guide in Indonesian and English (`docs/user-guide/`) walks through signing up, practice setup, the device check, Live and Upload mode, reading the report, plans, settings and privacy, and what to do when something goes wrong, with screenshots that use a test account and made-up sample data. `docs/architecture.md` describes the system as it was built, with diagrams of both practice flows, and lists what changed from the first design. This README now has a documentation index.
 
 ## Contributors
 
@@ -236,4 +229,4 @@ Team decisions (architecture doc §5):
 | Ivan | Defined the MVP acceptance criteria, business-rule verification checks, and scope boundaries across live practice and upload modes. Created and expanded the bilingual Indonesian and English interview question bank to 81 questions across general, behavioural, and all seven IT role-specific sets and four experience levels. Confirmed the seven MVP roles and added bilingual Indonesian and English explanations for roles, question sets, and quick start for session setup. Wrote the end-to-end MVP demo script covering Live mode, Upload mode, reports, plans, privacy controls, and presenter timings. Worked out the cost price of a practice session and of each plan, the plan prices with their session limits, and the break-even point. |
 | Kenjo | Built the Playwright end-to-end test skeleton with page objects for setup, calibration, interview room, upload and reports. Added end-to-end tests that sign in a test user and walk the live practice flow from setup to the finished report. |
 | Life | Set up the Supabase database, row-level security and private storage so each user's practice data stays their own. Built the sessions API that starts a practice session with matching questions from the question bank and finishes or cancels it. Added sign-in with Google or an email link, first-time profile and consent saving, and protected app pages. Connected the backend to the speech service so an answer's recording comes back as speech metrics. Built the uploads API that stores each answer's audio in private storage and saves its speech and eye-contact metrics. Built the reports API that scores delivery and answer content, saves the report and deletes the audio unless the user chose to keep it. Added video uploads for upload mode with a processing status the upload page can check. Built the practice history API behind the dashboard's score trends. Added data download, account deletion, consent changes and the automatic clean-up of leftover recordings. Put the web app online on Vercel, connected to the hosted speech service and the database, with a nightly clean-up of leftover recordings. Built the Midtrans sandbox checkout, the signed payment webhook that activates a plan, and the API that tells the app which plan a user is on. Fixed paid plans not activating when Midtrans signs payment notifications with a separate signature key. Made answer recordings and videos stay available for 7 days, with a short-lived private link to play each answer back. Moved the web app to a self-hosted server with HTTPS and a daily recording cleanup, and added automatic deployment from GitHub Actions. Replaced the emailed sign-in link with a password followed by a one-time email code, with a remember me choice and a two-step animated form. Stopped a used practice session from being given back to the plan quota. Gave the whole app a bolder look in the same green theme: an animated landing page with a marked sample answer, colour bands and stickers, plus outlined cards, a clearer sidebar and button hierarchy on every page. Let users type any role in practice setup and built a scraper of public job postings plus language model questions so roles outside the built-in list get fitting questions. Separated sign in from sign up, so unregistered and already registered emails are told apart, and added the password strength bar with crack time and minimum rules. Made the landing page sample report interactive, turned the role strip into links that prefill practice setup, removed hover motion from cards that are not clickable, and made pages remember where the user was scrolled when going back. Let users type any field or industry at sign up and in practice setup, with questions written for non-IT fields and the job scraper extended to non-IT industries. |
-| Rei | Tuned the eye-contact, smile, looking-down and posture rules and trained behaviour detector v1 on the team's own webcam recordings, so feedback holds up on ordinary laptop cameras. Built the speech analysis that turns a recorded answer into fillers, pauses, pace, pitch, volume and language mixing. Packaged the face, pose, object and behaviour models to run in the browser, with a CPU fallback when WebGPU is missing. Kept smile out of the overall score and put the session length and timers in one shared setting. Measured the team's speaking pace in both languages to set fair pace ranges for Indonesian and English. Brought the sessions API, test plan and acceptance criteria in line with these shared settings. Let the speech service fetch answers from a signed storage link and accept only the backend's requests. Built the in-browser eye-contact and smile measurement with its 5-second calibration and live hints. Made the browser spot touching the face, crossed arms, slouching and reading notes during an answer. Calibrated the report's score bands on the team's recorded answers and made the voice score fair to higher and lower voices. Put the models in a private Hugging Face repo that every teammate can download from with one command. Made the speech service measure eye contact, smile and posture from uploaded answer videos for Upload mode. Built the speech service deployment image that CI checks and publishes, and set up the speech service on Google Cloud Run in Jakarta. Made transcripts more accurate, measured on hand-corrected answers, and made practice sessions open faster. Checked every page of the app against the Figma design and listed what to change after the MVP demo. Did the final design check of both practice flows and wrote the design walkthrough for the MVP demo. Fixed the MVP regression findings: off-topic answers can no longer score high on delivery alone, swear words are flagged, each answer shows its fastest 15-second stretch, skipped questions can be answered before finishing, reports can be emailed, data downloads as a PDF, and analysis runs faster. Made the whole app available in Indonesian and English, following each user's language choice. Let Live answers be analysed in the background, and added the plan status page with payment history. Made plan changes queue after the running plan and stopped one purchase from creating two orders. Trained a clothing model that gives a kind formal-or-casual tip at calibration and in the report, in both Live and Upload mode, without ever affecting the score. Added the device check's sound check, noisy room warning, and busy background and glasses glare tips, tuned on the team's recordings. Made the report mark words that may have been hard to hear and words from a regional language, letting both lower only clarity, and added a published speaking pace standard for each language. Measured filler detection on the team's hand-corrected answers and made drawn-out sounds like "aaa" count as fillers. Kept live mode smooth on computers without WebGPU and checked that Live and Upload mode use the same behaviour detector. Added each aspect's trend over time to the progress page. Marked every part of an answer that was spoken too fast in the report, each playable from the kept recording. Made live mode check posture almost three times as often on laptops without WebGPU. Moved the plans to the new prices with Live and Upload session limits that the database enforces, shown on the plans, plan status, practice setup and dashboard pages, with higher plans starting at once and the Flash Pass paid without virtual accounts. Added the password change on the Settings and privacy page, confirmed with an emailed code. Wrote the final model report with the filler detection results on real speech and the known gaps of every model. Added the dark theme from the design system's night colours, with a quick toggle and a theme choice in Settings and privacy. Made the report name the role's most requested skills when a role-specific answer mentions none of them, and added a bilingual list of words to avoid that is shown as tips and marked in the answer, with both lowering only relevance. |
+| Rei | Tuned the eye-contact, smile, looking-down and posture rules and trained behaviour detector v1 on the team's own webcam recordings, so feedback holds up on ordinary laptop cameras. Built the speech analysis that turns a recorded answer into fillers, pauses, pace, pitch, volume and language mixing. Packaged the face, pose, object and behaviour models to run in the browser, with a CPU fallback when WebGPU is missing. Kept smile out of the overall score and put the session length and timers in one shared setting. Measured the team's speaking pace in both languages to set fair pace ranges for Indonesian and English. Brought the sessions API, test plan and acceptance criteria in line with these shared settings. Let the speech service fetch answers from a signed storage link and accept only the backend's requests. Built the in-browser eye-contact and smile measurement with its 5-second calibration and live hints. Made the browser spot touching the face, crossed arms, slouching and reading notes during an answer. Calibrated the report's score bands on the team's recorded answers and made the voice score fair to higher and lower voices. Put the models in a private Hugging Face repo that every teammate can download from with one command. Made the speech service measure eye contact, smile and posture from uploaded answer videos for Upload mode. Built the speech service deployment image that CI checks and publishes, and set up the speech service on Google Cloud Run in Jakarta. Made transcripts more accurate, measured on hand-corrected answers, and made practice sessions open faster. Checked every page of the app against the Figma design and listed what to change after the MVP demo. Did the final design check of both practice flows and wrote the design walkthrough for the MVP demo. Fixed the MVP regression findings: off-topic answers can no longer score high on delivery alone, swear words are flagged, each answer shows its fastest 15-second stretch, skipped questions can be answered before finishing, reports can be emailed, data downloads as a PDF, and analysis runs faster. Made the whole app available in Indonesian and English, following each user's language choice. Let Live answers be analysed in the background, and added the plan status page with payment history. Made plan changes queue after the running plan and stopped one purchase from creating two orders. Trained a clothing model that gives a kind formal-or-casual tip at calibration and in the report, in both Live and Upload mode, without ever affecting the score. Added the device check's sound check, noisy room warning, and busy background and glasses glare tips, tuned on the team's recordings. Made the report mark words that may have been hard to hear and words from a regional language, letting both lower only clarity, and added a published speaking pace standard for each language. Measured filler detection on the team's hand-corrected answers and made drawn-out sounds like "aaa" count as fillers. Kept live mode smooth on computers without WebGPU and checked that Live and Upload mode use the same behaviour detector. Added each aspect's trend over time to the progress page. Marked every part of an answer that was spoken too fast in the report, each playable from the kept recording. Made live mode check posture almost three times as often on laptops without WebGPU. Moved the plans to the new prices with Live and Upload session limits that the database enforces, shown on the plans, plan status, practice setup and dashboard pages, with higher plans starting at once and the Flash Pass paid without virtual accounts. Added the password change on the Settings and privacy page, confirmed with an emailed code. Wrote the final model report with the filler detection results on real speech and the known gaps of every model. Added the dark theme from the design system's night colours, with a quick toggle and a theme choice in Settings and privacy. Made the report name the role's most requested skills when a role-specific answer mentions none of them, and added a bilingual list of words to avoid that is shown as tips and marked in the answer, with both lowering only relevance. Wrote the user guide in Indonesian and English with screenshots, and the final architecture document describing the system as built. |

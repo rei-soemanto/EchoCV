@@ -422,7 +422,7 @@ export default async function Home() {
               action={(plan) => (
                 <Link
                   href="/plans"
-                  className={buttonVariants({ variant: plan.featured ? "default" : "outline", className: "w-full" })}
+                  className={buttonVariants({ variant: plan.featured ? "default" : "outline", className: "h-auto min-h-11 w-full py-2 text-center whitespace-normal" })}
                 >
                   {plan.cta}
                 </Link>

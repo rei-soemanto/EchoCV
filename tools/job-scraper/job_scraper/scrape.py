@@ -30,6 +30,20 @@ DEFAULT_QUERIES = [
     "system-analyst",
     "network-engineer",
 ]
+INDUSTRY_QUERIES = [
+    "accountant",
+    "finance",
+    "digital-marketing",
+    "sales",
+    "human-resources",
+    "customer-service",
+    "teacher",
+    "nurse",
+    "hotel",
+    "manufacturing",
+    "operations",
+    "admin",
+]
 OUTPUT = Path(__file__).resolve().parents[3] / "shared" / "questions" / "role-skills.json"
 
 
@@ -51,7 +65,7 @@ def job_links(query: str, limit: int) -> list[str]:
     return [urljoin(BASE, link) for link in unique[:limit]]
 
 
-def scrape_query(query: str, postings: int, delay: float) -> dict:
+def scrape_query(query: str, postings: int, delay: float, industry: bool = False) -> dict:
     per_posting = []
     for url in job_links(query, postings):
         if not allowed_by_robots(url):
@@ -60,7 +74,7 @@ def scrape_query(query: str, postings: int, delay: float) -> dict:
         page = get(url)
         main = page.css("main")
         text = main[0].get_all_text() if main else ""
-        per_posting.append(extract_skills(text))
+        per_posting.append(extract_skills(text, industry))
     return {"postings": len(per_posting), "skills": top_skills(per_posting)}
 
 
@@ -70,12 +84,17 @@ def main() -> None:
     args.add_argument("--postings", type=int, default=8)
     args.add_argument("--delay", type=float, default=2.0)
     args.add_argument("--output", type=Path, default=OUTPUT)
+    args.add_argument("--industries", action="store_true", help="scrape the non-IT industry queries too")
     options = args.parse_args()
+    if options.industries:
+        options.queries = [*options.queries, *INDUSTRY_QUERIES]
 
-    roles = {}
-    for query in options.queries:
+    previous = json.loads(options.output.read_text())["roles"] if options.output.exists() else {}
+    roles = dict(previous)
+    queries = [(query, query in INDUSTRY_QUERIES) for query in options.queries]
+    for query, industry in queries:
         time.sleep(options.delay)
-        roles[query.replace("-", " ")] = scrape_query(query, options.postings, options.delay)
+        roles[query.replace("-", " ")] = scrape_query(query, options.postings, options.delay, industry)
     options.output.write_text(
         json.dumps(
             {

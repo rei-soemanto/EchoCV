@@ -6,13 +6,15 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { IndustryField } from "@/components/industry-field";
+
 import { buttonVariants } from "@/components/ui/button";
 import { ChoiceGroup } from "@/components/ui/choice-group";
 import { useLocale } from "@/lib/i18n/client";
 import { defineCopy } from "@/lib/i18n/locale";
 import { METHOD_COPY } from "@/lib/method-copy";
 import { formatPlanTime, sessionsLeft, type PlanUsage, type SessionMode } from "@/lib/plans";
-import { closestRole, ROLE_MAX_LENGTH, normalizeRole } from "@/lib/practice/role";
+import { closestRole, normalizeField, ROLE_MAX_LENGTH, normalizeRole } from "@/lib/practice/role";
 import { TextField } from "@/components/ui/text-field";
 import { levelExplanation, questionSetExplanation, roleExplanation } from "@/lib/practice/setup";
 
@@ -132,12 +134,14 @@ export function SetupForm({
   enums,
   quick,
   initialRole,
+  field: profileField,
   language,
   usage,
 }: {
   enums: SetupEnums;
   quick: boolean;
   initialRole?: string;
+  field: string;
   language: string;
   usage: PlanUsage | null;
 }) {
@@ -151,12 +155,13 @@ export function SetupForm({
     language,
     mode: blocked.includes("live") && !blocked.includes("upload") ? "upload" : "live",
   });
+  const [field, setField] = useState(profileField);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const set = (field: Field) => (value: string) => setChoices((c) => ({ ...c, [field]: value }));
   const roleText = normalizeRole(choices.role);
   const matchedRole = closestRole(roleText);
-  const missing = !roleText || !choices.level || (!quick && !choices.question_set);
+  const missing = !normalizeField(field) || !roleText || !choices.level || (!quick && !choices.question_set);
   const questions = quick ? session.quickStartQuestions : session.questionsPerSession;
   const minutes = Math.ceil((questions * (session.prepSeconds + session.maxAnswerSeconds)) / 60);
   const selectedRole = roleExplanation(matchedRole, locale);
@@ -180,7 +185,7 @@ export function SetupForm({
     const res = await fetch("/api/sessions", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ job_field: "IT", ...choices, role: roleText, quick_start: quick }),
+      body: JSON.stringify({ ...choices, job_field: normalizeField(field), role: roleText, quick_start: quick }),
     }).catch(() => null);
     const body = (await res?.json().catch(() => null)) as { id?: string; code?: string } | null;
     if (res?.status === 403 && body?.code === "limit_reached") {
@@ -199,6 +204,7 @@ export function SetupForm({
   return (
     <form onSubmit={start} className="flex flex-col gap-16 lg:flex-row">
       <div className="flex min-w-0 flex-1 flex-col gap-8">
+        <IndustryField value={field} onChange={setField} />
         <div className="flex flex-col gap-3">
           <TextField
             label={t.role}
@@ -212,7 +218,7 @@ export function SetupForm({
             error={choices.role && !roleText ? t.roleInvalid : null}
           />
           <div role="group" aria-label={t.roleSuggestions} className="flex flex-wrap gap-2">
-            {enums.roles.map((role) => {
+            {(normalizeField(field) === "IT" ? enums.roles : []).map((role) => {
               const chosen = roleText?.toLowerCase() === role.toLowerCase();
               return (
                 <button
@@ -229,7 +235,7 @@ export function SetupForm({
               );
             })}
           </div>
-          {roleText && (
+          {roleText && normalizeField(field) === "IT" && (
             <p className="text-body-sm text-ink-secondary">
               {matchedRole ? (matchedRole.toLowerCase() === roleText.toLowerCase() ? null : t.roleMatched(matchedRole)) : t.roleGeneral}
             </p>

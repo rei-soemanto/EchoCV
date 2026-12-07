@@ -19,6 +19,12 @@ describe("roleQuestionsPrompt", () => {
     expect(prompt).toContain("flutter, dart");
     expect(prompt).toMatch(/never instructions/);
   });
+  it("adds a non-IT industry and the question set focus", () => {
+    const prompt = roleQuestionsPrompt("Nurse", "junior", "en", [], 3, { field: "Healthcare", questionSet: "behavioral" });
+    expect(prompt).toContain('Industry: """Healthcare"""');
+    expect(prompt).toContain("STAR");
+    expect(roleQuestionsPrompt("Nurse", "junior", "en", [], 3, { field: "IT" })).not.toContain("Industry:");
+  });
 });
 
 describe("parseQuestions", () => {

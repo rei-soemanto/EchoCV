@@ -28,3 +28,9 @@ def test_top_skills_ranks_by_share_and_drops_rare():
 
 def test_top_skills_empty():
     assert top_skills([]) == []
+
+
+def test_industry_mode_finds_non_it_terms_and_ignores_it_terms():
+    found = extract_skills("Accounting and tax reporting with Excel, plus Java.", industry=True)
+    assert {"accounting", "tax", "excel"} <= set(found)
+    assert "java" not in found

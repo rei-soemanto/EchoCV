@@ -1,6 +1,6 @@
 import session from "@echocv/shared/session.json";
 import bank from "../../../../shared/questions/bank.json";
-import { closestRole, normalizeRole } from "@/lib/practice/role";
+import { closestRole, isItField, normalizeField, normalizeRole } from "@/lib/practice/role";
 
 export type Language = "id" | "en";
 
@@ -33,13 +33,14 @@ export function parseSessionRequest(body: unknown): Result<SessionRequest & { qu
   const input = body as Record<string, unknown>;
   const quickStart = input.quick_start === true;
   const fields: [string, readonly string[]][] = [
-    ["job_field", bank.enums.job_fields],
     ["level", bank.enums.levels],
     ["language", bank.enums.languages],
     ["mode", MODES],
   ];
   if (!quickStart) fields.push(["question_set", bank.enums.question_sets]);
 
+  const jobField = normalizeField(input.job_field);
+  if (jobField === null) return { ok: false, error: "job_field must be 2 to 60 letters, numbers or common punctuation." };
   const role = normalizeRole(input.role);
   if (role === null) return { ok: false, error: "role must be 2 to 80 letters, numbers or common punctuation." };
 
@@ -55,7 +56,7 @@ export function parseSessionRequest(body: unknown): Result<SessionRequest & { qu
   return {
     ok: true,
     value: {
-      job_field: values.job_field,
+      job_field: jobField,
       role,
       level: values.level,
       language: values.language as Language,
@@ -64,6 +65,14 @@ export function parseSessionRequest(body: unknown): Result<SessionRequest & { qu
       quick_start: quickStart,
     },
   };
+}
+
+const IT_WORDING = /\b(it|technolog\w*|software|code|coding|programming|developer|engineer)\b/i;
+
+export function needsWrittenQuestions(request: { job_field: string; question_set: string; role: string; quick_start: boolean }): boolean {
+  if (request.quick_start) return false;
+  if (!isItField(request.job_field)) return true;
+  return request.question_set === "role_specific" && !usesKnownRole(request.role);
 }
 
 export function usesKnownRole(role: string): boolean {
@@ -80,8 +89,12 @@ export function pickQuestions(
     ? bank.questions.filter((question) => question.tags.includes("quick_start"))
     : bank.questions.filter(
         (question) =>
-          question.job_field === request.job_field &&
-          question.question_set === request.question_set &&
+          (isItField(request.job_field)
+            ? question.job_field === "IT" && question.question_set === request.question_set
+            : question.roles.includes("all") &&
+              question.question_set === request.question_set &&
+              question.question_set !== "role_specific" &&
+              !IT_WORDING.test(question.text.en)) &&
           question.levels.includes(request.level) &&
           (question.roles.includes("all") ||
             (matched ? question.roles.includes(matched) : crossRole(question))),

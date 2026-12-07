@@ -36,7 +36,7 @@ export class PracticePage {
   }
 
   async chooseSetup(role = "Frontend developer", level = "Fresh graduate", questionSet = "Perilaku (STAR)") {
-    await this.page.getByRole("radio", { name: role }).check({ force: true });
+    await this.page.locator('input[name="role"]').fill(role);
     await this.page.getByRole("radio", { name: level }).check({ force: true });
     await this.page.getByRole("radio", { name: questionSet }).check({ force: true });
   }

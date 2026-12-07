@@ -8,9 +8,11 @@ import { buttonVariants } from "@/components/ui/button";
 import { ChoiceGroup } from "@/components/ui/choice-group";
 import { ConsentRow } from "@/components/ui/consent-row";
 import { DateFields } from "@/components/ui/date-fields";
+import { IndustryField } from "@/components/industry-field";
 import { TextField } from "@/components/ui/text-field";
 import { MINIMUM_AGE } from "@/lib/age";
 import { birthDateError, saveProfile, SIGN_IN_PATH, signOut, type ProfileForm } from "@/lib/auth";
+import { normalizeField } from "@/lib/practice/role";
 import { useLocale, useSetLocale } from "@/lib/i18n/client";
 import { defineCopy, isLocale } from "@/lib/i18n/locale";
 
@@ -28,10 +30,10 @@ const COPY = defineCopy({
       ["employed", "Sudah bekerja"],
       ["looking_for_work", "Mencari kerja"],
     ] as [string, string][],
-    jobFields: [["IT", "Teknologi informasi"]] as [string, string][],
     step: (n: number, total: number) => `Langkah ${n} dari ${total}`,
     noName: "Isi nama Anda.",
     noStatus: "Pilih status Anda.",
+    noField: "Isi bidang atau industri Anda.",
     noConsent: "Izin analisis wajib agar laporan dapat dibuat.",
     signOutFailed: "Belum bisa keluar. Coba lagi.",
     name: "Nama",
@@ -40,8 +42,6 @@ const COPY = defineCopy({
     birth: "Tanggal lahir",
     birthHint: (age: number) => `Pengguna harus berusia ${age} tahun atau lebih.`,
     status: "Status Anda",
-    field: "Bidang atau industri",
-    fieldHint: "Saat ini EchoCV baru punya pertanyaan untuk bidang ini.",
     language: "Bahasa wawancara",
     languageHint: "Tampilan EchoCV juga memakai bahasa ini. Anda bisa menggantinya kapan saja.",
     privacy: "Privasi Anda",
@@ -69,10 +69,10 @@ const COPY = defineCopy({
       ["employed", "Employed"],
       ["looking_for_work", "Looking for work"],
     ] as [string, string][],
-    jobFields: [["IT", "Information technology"]] as [string, string][],
     step: (n: number, total: number) => `Step ${n} of ${total}`,
     noName: "Enter your name.",
     noStatus: "Choose your status.",
+    noField: "Enter your field or industry.",
     noConsent: "Analysis consent is required to build your reports.",
     signOutFailed: "Could not sign out. Try again.",
     name: "Name",
@@ -81,8 +81,6 @@ const COPY = defineCopy({
     birth: "Date of birth",
     birthHint: (age: number) => `Users must be ${age} or older.`,
     status: "Your status",
-    field: "Field or industry",
-    fieldHint: "For now, EchoCV only has questions for this field.",
     language: "Interview language",
     languageHint: "EchoCV's interface uses this language too. You can change it at any time.",
     privacy: "Your privacy",
@@ -143,7 +141,7 @@ export function SignUpForm({ next }: { next: string }) {
   function problem(): string | null {
     if (step === 0) return form.full_name.trim() ? null : t.noName;
     if (step === 1) return birthDateError(form.date_of_birth, new Date(), locale);
-    if (step === 2) return form.status ? null : t.noStatus;
+    if (step === 2) return !form.status ? t.noStatus : normalizeField(form.job_field) ? null : t.noField;
     return form.consents.analysis ? null : t.noConsent;
   }
 
@@ -224,14 +222,7 @@ export function SignUpForm({ next }: { next: string }) {
             value={form.status}
             onChange={(status) => set({ status })}
           />
-          <ChoiceGroup
-            name="job_field"
-            label={t.field}
-            hint={t.fieldHint}
-            options={t.jobFields}
-            value={form.job_field}
-            onChange={(job_field) => set({ job_field })}
-          />
+          <IndustryField value={form.job_field} onChange={(job_field) => set({ job_field })} />
         </>
       )}
       {step === 3 && (

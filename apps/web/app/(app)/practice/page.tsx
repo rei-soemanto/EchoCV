@@ -24,7 +24,7 @@ export default async function PracticePage(props: PageProps<"/practice">) {
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getUser();
   const [{ data: profile }, usage] = await Promise.all([
-    supabase.from("profiles").select("preferred_language").eq("id", auth.user?.id ?? "").maybeSingle(),
+    supabase.from("profiles").select("preferred_language, job_field").eq("id", auth.user?.id ?? "").maybeSingle(),
     loadPlanUsage(supabase),
   ]);
   const locale = await getLocale();
@@ -47,6 +47,7 @@ export default async function PracticePage(props: PageProps<"/practice">) {
       <SetupForm
         quick={quick}
         initialRole={initialRole}
+        field={typeof profile?.job_field === "string" && profile.job_field ? profile.job_field : "IT"}
         language={profile?.preferred_language === "en" ? "en" : "id"}
         enums={{ roles, levels, question_sets }}
         usage={usage}

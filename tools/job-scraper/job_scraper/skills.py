@@ -95,14 +95,85 @@ VOCABULARY = [
     "stakeholder",
 ]
 
-_PATTERNS = {
-    term: re.compile(rf"(?<![\w.+#]){re.escape(term)}(?![\w+#])", re.IGNORECASE) for term in VOCABULARY
-}
+GENERAL_VOCABULARY = [
+    "excel",
+    "communication",
+    "teamwork",
+    "leadership",
+    "problem solving",
+    "stakeholder",
+    "agile",
+]
+
+INDUSTRY_VOCABULARY = GENERAL_VOCABULARY + [
+    "accounting",
+    "bookkeeping",
+    "tax",
+    "audit",
+    "financial reporting",
+    "budgeting",
+    "accounts payable",
+    "accounts receivable",
+    "financial analysis",
+    "negotiation",
+    "sales",
+    "customer service",
+    "customer satisfaction",
+    "crm",
+    "lead generation",
+    "social media",
+    "seo",
+    "content marketing",
+    "copywriting",
+    "digital marketing",
+    "brand",
+    "campaign",
+    "market research",
+    "recruitment",
+    "payroll",
+    "employee relations",
+    "training",
+    "onboarding",
+    "lesson plan",
+    "curriculum",
+    "classroom management",
+    "patient care",
+    "nursing",
+    "clinical",
+    "first aid",
+    "housekeeping",
+    "front office",
+    "food safety",
+    "inventory",
+    "supply chain",
+    "procurement",
+    "logistics",
+    "quality control",
+    "production planning",
+    "safety",
+    "maintenance",
+    "reporting",
+    "administration",
+    "scheduling",
+    "microsoft office",
+    "presentation",
+    "time management",
+    "attention to detail",
+    "english",
+]
 
 
-def extract_skills(text: str) -> Counter:
+def _compile(terms: list[str]) -> dict[str, re.Pattern]:
+    return {term: re.compile(rf"(?<![\w.+#]){re.escape(term)}(?![\w+#])", re.IGNORECASE) for term in terms}
+
+
+_PATTERNS = _compile(VOCABULARY)
+_INDUSTRY_PATTERNS = _compile(INDUSTRY_VOCABULARY)
+
+
+def extract_skills(text: str, industry: bool = False) -> Counter:
     found: Counter = Counter()
-    for term, pattern in _PATTERNS.items():
+    for term, pattern in (_INDUSTRY_PATTERNS if industry else _PATTERNS).items():
         if pattern.search(text):
             found[term] = 1
     return found

@@ -10,7 +10,8 @@ Collects which skills real job postings ask for, so EchoCV can write interview q
 cd tools/job-scraper
 uv sync
 uv run python -m job_scraper.scrape
+uv run python -m job_scraper.scrape --industries --queries
 uv run pytest
 ```
 
-The result is written to `shared/questions/role-skills.json`. Run it again to refresh it.
+The result is written to `shared/questions/role-skills.json`. Run it again to refresh it. Results of earlier runs are kept, so `--industries --queries` adds the non-IT industries (accounting, marketing, sales, HR, teaching, nursing and more) without dropping the IT roles. The web app looks up skills by role first, then by the industry the user typed.

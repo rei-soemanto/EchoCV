@@ -131,11 +131,13 @@ const MODES: SessionMode[] = ["live", "upload"];
 export function SetupForm({
   enums,
   quick,
+  initialRole,
   language,
   usage,
 }: {
   enums: SetupEnums;
   quick: boolean;
+  initialRole?: string;
   language: string;
   usage: PlanUsage | null;
 }) {
@@ -145,6 +147,7 @@ export function SetupForm({
   const [spent, setSpent] = useState<SessionMode[]>([]);
   const blocked = MODES.filter((mode) => spent.includes(mode) || sessionsLeft(usage, mode) === 0);
   const [choices, setChoices] = useState<Choices>({
+    ...(initialRole ? { role: initialRole } : {}),
     language,
     mode: blocked.includes("live") && !blocked.includes("upload") ? "upload" : "live",
   });

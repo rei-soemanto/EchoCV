@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Hanken_Grotesk, IBM_Plex_Mono, Newsreader } from "next/font/google";
 
 import { PaperSwirls } from "@/components/paper-swirls";
+import { ScrollMemory } from "@/components/scroll-memory";
 import { LocaleProvider } from "@/lib/i18n/client";
 import { getLocale } from "@/lib/i18n/server";
 import { THEME_SCRIPT } from "@/lib/theme";
@@ -42,6 +43,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       </head>
       <body className="isolate flex min-h-full flex-col">
         <PaperSwirls />
+        <ScrollMemory />
         <LocaleProvider locale={locale}>{children}</LocaleProvider>
       </body>
     </html>

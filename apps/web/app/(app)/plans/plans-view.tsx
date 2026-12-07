@@ -138,7 +138,7 @@ export function PlansView({
             </p>
           ) : plan.id === "flash" && locked ? (
             <div className="flex flex-col gap-1">
-              <p className="text-label flex min-h-11 items-center justify-center border border-border-default px-2 text-center text-ink-tertiary">
+              <p className="text-label flex min-h-11 items-center justify-center border border-border-default px-2 py-2 text-center text-ink-tertiary">
                 {t.locked(lockedUntil)}
               </p>
               <p className="text-caption text-ink-secondary">{t.lockedNote}</p>
@@ -146,7 +146,7 @@ export function PlansView({
           ) : (
             <Link
               href={`/plans/checkout?plan=${plan.id}`}
-              className={buttonVariants({ variant: plan.featured ? "default" : "outline", className: "w-full" })}
+              className={buttonVariants({ variant: plan.featured ? "default" : "outline", className: "h-auto min-h-11 w-full py-2 text-center whitespace-normal" })}
             >
               {plan.id === active.plan_id ? t.renew(plan.name) : paid && plan.tier > activeTier ? t.upgrade(plan.name) : plan.cta}
             </Link>

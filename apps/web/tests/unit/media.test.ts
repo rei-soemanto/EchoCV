@@ -1,6 +1,7 @@
+import session from "@echocv/shared/session.json";
 import { describe, expect, it } from "vitest";
 
-import { audioMimeType, captureError, meanLuma, micLevel } from "@/lib/media";
+import { audioMimeType, captureError, meanLuma, micLevel, startVideoRecorder } from "@/lib/media";
 
 describe("captureError", () => {
   const err = (name: string) => Object.assign(new Error(name), { name });
@@ -43,6 +44,34 @@ describe("audioMimeType", () => {
     expect(audioMimeType(() => true)).toBe("audio/webm;codecs=opus");
     expect(audioMimeType((t) => t === "audio/mp4")).toBe("audio/mp4");
     expect(audioMimeType(() => false)).toBeUndefined();
+  });
+});
+
+describe("startVideoRecorder", () => {
+  it("records the camera with the microphone at the shared bitrates", () => {
+    const made: { tracks: unknown[]; options: MediaRecorderOptions }[] = [];
+    class FakeStream {
+      constructor(public tracks: unknown[]) {}
+    }
+    class FakeRecorder {
+      static isTypeSupported = (t: string) => t === "video/mp4";
+      constructor(stream: FakeStream, options: MediaRecorderOptions) {
+        made.push({ tracks: stream.tracks, options });
+      }
+      start() {}
+    }
+    Object.assign(globalThis, { MediaStream: FakeStream, MediaRecorder: FakeRecorder });
+    startVideoRecorder({ getTracks: () => ["mic", "camera"] } as unknown as MediaStream);
+    expect(made).toEqual([
+      {
+        tracks: ["mic", "camera"],
+        options: {
+          mimeType: "video/mp4",
+          videoBitsPerSecond: session.liveVideo.videoKbps * 1000,
+          audioBitsPerSecond: session.liveVideo.audioKbps * 1000,
+        },
+      },
+    ]);
   });
 });
 

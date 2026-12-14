@@ -6,7 +6,7 @@
 > - **Give testers the PDF:** [EchoCV-Testing-Guide.pdf](pdf/EchoCV-Testing-Guide.pdf). It is printed
 >   from [testing-guide.html](pdf/src/testing-guide.html) with Microsoft Edge (Print, Save as PDF,
 >   headers and footers off, background graphics on).
-> - **Version:** `v1.0, 2026-12-12`. If the steps change, change this file and the HTML source
+> - **Version:** `v1.1, 2026-12-14`. If the steps change, change this file and the HTML source
 >   together and bump the version in both.
 > - **Test card:** the card details come from the
 >   [Midtrans sandbox documentation](https://docs.midtrans.com/docs/testing-payment-on-sandbox).
@@ -29,7 +29,7 @@ For the English version, go to [EchoCV Beta Testing Guide (English)](#echocv-bet
 bawah. Boleh dibagi ke beberapa hari.\
 **Gelombang 2:** Rabu 23 sampai Kamis 24 Desember 2026, sekitar 30 menit. Uji lagi bagian yang gagal
 atau sudah diperbaiki.\
-**Versi panduan:** v1.0 (12 Desember 2026)
+**Versi panduan:** v1.1 (14 Desember 2026)
 
 ### 1. Sebelum mulai
 
@@ -46,7 +46,8 @@ atau sudah diperbaiki.\
 ### 2. Yang perlu Anda ketahui
 
 - Di mode Live, video Anda dianalisis di dalam browser dan tidak pernah dikirim ke server. Yang
-  dikirim hanya suara dan angka hasil analisis.
+  dikirim hanya suara dan angka hasil analisis. Videonya disimpan hanya di browser Anda selama 7
+  hari agar bisa diputar di laporan, dan dihapus saat Anda keluar dari akun.
 - Di mode Unggah, video Anda dikirim ke server. Rekaman suara dan video unggahan disimpan 7 hari,
   lalu dihapus otomatis. Suara bisa disimpan lebih lama hanya jika Anda menyalakan pelatihan model
   atau penilaian HR.
@@ -183,7 +184,8 @@ setelah kalibrasi selesai.
 4. Jawab pertanyaan kedua dan ketiga dengan cara yang sama.
 5. Siapkan stopwatch untuk F13-02, lalu tekan "Selesaikan sesi".
 
-**Hasil yang benar:** Perekaman mulai sendiri setelah 15 detik, jawaban dianalisis di latar
+**Hasil yang benar:** Waktu di bagian atas menghitung mundur, lalu menjadi merah dan berbunyi di 5
+detik terakhir persiapan. Perekaman mulai sendiri setelah 15 detik, jawaban dianalisis di latar
 belakang, dan laporan terbuka setelah sesi selesai.
 
 ##### F13-02 Waktu sampai laporan terbuka
@@ -209,8 +211,9 @@ hanya umpan balik latihan, serta senyum dan pakaian tidak dihitung dalam skor.
 2. Jika ada bagian yang terlalu cepat, tekan "Putar".
 3. Cari kata pengisi, misalnya "eee", di transkrip.
 
-**Hasil yang benar:** Tanda membuka kiat pada detik itu, pemutaran memperdengarkan suara Anda
-sendiri, dan kata pengisi digarisbawahi.
+**Hasil yang benar:** Tanda membuka kiat pada detik itu, pemutaran menampilkan video jawaban Anda
+beserta suaranya, dan kata pengisi digarisbawahi. Di browser lain, atau setelah Anda keluar dari
+akun, hanya suara yang diputar.
 
 ##### F09-03 Kata yang dihindari dan email laporan
 
@@ -239,8 +242,9 @@ bisa dijawab sebelum sesi selesai.
 1. Saat menjawab pertanyaan 1, alihkan pandangan dari layar beberapa detik, lalu duduk membungkuk.
 2. Saat menjawab pertanyaan yang tadi dilewati, terus bicara sampai lewat 3 menit.
 
-**Hasil yang benar:** Muncul catatan singkat untuk melihat kamera atau duduk tegak. Perekaman
-berhenti sendiri di menit ke-3 dan jawaban terkirim.
+**Hasil yang benar:** Muncul catatan singkat untuk melihat kamera atau duduk tegak. Waktu menjadi
+merah dan berbunyi dua kali saat tersisa 15 detik, lalu berbunyi setiap detik di 5 detik terakhir.
+Perekaman berhenti sendiri di menit ke-3 dan jawaban terkirim.
 
 ##### F07-04 Koneksi terputus
 
@@ -421,7 +425,7 @@ the app, not your interview skills, so there are no wrong answers.
 can split it over several days.\
 **Wave 2:** Wednesday 23 to Thursday 24 December 2026, about 30 minutes. Test again what failed or
 has been fixed.\
-**Guide version:** v1.0 (12 December 2026)
+**Guide version:** v1.1 (14 December 2026)
 
 ### 1. Before you start
 
@@ -438,7 +442,8 @@ has been fixed.\
 ### 2. What you should know
 
 - In Live mode, your video is analysed inside your browser and is never sent to the server. Only
-  your voice and the analysis numbers are sent.
+  your voice and the analysis numbers are sent. The video is kept only in your browser for 7 days so
+  you can play it in the report, and it is deleted when you sign out.
 - In Upload mode, your video is sent to the server. Voice recordings and uploaded videos are kept
   for 7 days, then deleted automatically. Your voice is kept longer only if you turn on model
   training or HR rating.
@@ -576,8 +581,9 @@ pressed only after the calibration is done.
 4. Answer the second and third questions the same way.
 5. Get a stopwatch ready for F13-02, then press "Finish the session".
 
-**Expected result:** Recording starts by itself after 15 seconds, answers are analysed in the
-background, and the report opens after the session ends.
+**Expected result:** The time at the top counts down, then turns red and beeps in the last 5 seconds
+of preparation. Recording starts by itself after 15 seconds, answers are analysed in the background,
+and the report opens after the session ends.
 
 ##### F13-02 Time to the report
 
@@ -602,8 +608,9 @@ practice feedback, and that smile and clothing are not part of it.
 2. If there is a part that was too fast, press "Play".
 3. Find a filler word, for example "um", in the transcript.
 
-**Expected result:** The mark opens the tip for that second, the playback plays your own voice, and
-filler words are underlined.
+**Expected result:** The mark opens the tip for that second, the playback shows the video of your
+answer with its sound, and filler words are underlined. In another browser, or after you sign out,
+only the sound is played.
 
 ##### F09-03 Words to avoid and Email report
 
@@ -632,8 +639,9 @@ answered before the session ends.
 1. While answering question 1, look away from the screen for a few seconds, then slouch.
 2. While answering the question you skipped, keep talking past 3 minutes.
 
-**Expected result:** A short notice reminds you to look at the camera or sit up. Recording stops by
-itself at 3 minutes and the answer is sent.
+**Expected result:** A short notice reminds you to look at the camera or sit up. The time turns red
+and beeps twice when 15 seconds are left, then beeps every second in the last 5 seconds. Recording
+stops by itself at 3 minutes and the answer is sent.
 
 ##### F07-04 Lost connection
 

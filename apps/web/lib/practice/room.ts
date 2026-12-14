@@ -59,7 +59,7 @@ export function hintText(hint: LiveHint | null, active: BehaviourType[], locale:
   return [...(hint ? [hints[hint]] : []), ...active.map((b) => behaviours[b])];
 }
 
-const GUIDE_KEY = "echocv.room.guide";
+const GUIDE_KEY = "echocv.room.guide.v2";
 
 export function isGuideSeen(storage: () => Storage = () => localStorage): boolean {
   try {

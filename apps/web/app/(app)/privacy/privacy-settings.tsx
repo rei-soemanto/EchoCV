@@ -21,7 +21,7 @@ const COPY = defineCopy({
     consents: "Persetujuan",
     analysis: "Analisis jawaban latihan (wajib)",
     analysisText:
-      "Diperlukan agar sistem dapat menilai jawaban dan menyusun laporan latihan. Mode Live: video Anda dianalisis di perangkat dan tidak dikirim ke server.",
+      "Diperlukan agar sistem dapat menilai jawaban dan menyusun laporan latihan. Mode Live: video Anda dianalisis di perangkat dan tidak dikirim ke server. Rekamannya hanya disimpan di browser Anda selama 7 hari.",
     always: "Wajib · Selalu aktif",
     training: "Pelatihan model (opsional)",
     trainingText: "Audio jawaban Anda boleh disimpan untuk melatih model EchoCV. Jika dimatikan, audio yang disimpan lebih dari 7 hari dihapus.",
@@ -49,7 +49,7 @@ const COPY = defineCopy({
     consents: "Consents",
     analysis: "Analysis of your practice answers (required)",
     analysisText:
-      "Needed to score your answers and build your practice reports. Live mode: your video is analysed on your device and never sent to the server.",
+      "Needed to score your answers and build your practice reports. Live mode: your video is analysed on your device and never sent to the server. The recording is kept only in your browser for 7 days.",
     always: "Required · Always on",
     training: "Model training (optional)",
     trainingText: "Your answer audio may be kept to train EchoCV's models. If you turn this off, stored audio older than 7 days is deleted.",

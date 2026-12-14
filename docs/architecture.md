@@ -92,7 +92,7 @@ sequenceDiagram
     W-->>B: Report
 ```
 
-- **Video never leaves the browser.** Only the answer audio and the numeric visual metrics are sent.
+- **Video never leaves the browser.** Only the answer audio and the numeric visual metrics are sent. A copy of each answer's video is recorded next to the audio and kept in the browser's IndexedDB, so the report can play the parts that were too fast with picture. The bitrate and the number of days are in the `liveVideo` block of `shared/session.json`.
 - The 5-second calibration records where the user's eyes and face are when they look at the lens. Eye contact and smile are then measured against that baseline.
 - Answers are sent and analysed in the background, so the user moves straight to the next question. An answer that fails to send can be resent or re-recorded before the session ends.
 - Live hints (face out of frame, gaze away, posture) are shown calmly during the answer and are computed from a short rolling window.
@@ -227,13 +227,14 @@ Schema changes are SQL migrations in `supabase/migrations/`.
 
 - Two private buckets: `answer-audio` and `answer-videos`. Files are uploaded and read only through short-lived signed links.
 - Answer audio and uploaded videos are kept for 7 days after analysis so the user can play back parts of the report, then deleted automatically by a scheduled job. The user can delete them sooner. Audio is kept longer only when the user opted in to model training or HR rater sharing.
+- Live answer video is not on the server. It is in the IndexedDB of the browser used for the practice, and is deleted on sign-out, on account deletion, or when a signed-in page opens after 7 days. The report looks for this video first and falls back to the answer audio from the server.
 - Users can download all their data, delete their account with every session and recording, and change the optional consents at any time.
 
 ### 5.3 Privacy rules built into the design
 
 - Analysis consent is required; training and sharing consents are optional and off by default.
 - Self-registration needs age 18 or older.
-- In Live mode raw video never leaves the browser.
+- In Live mode raw video never leaves the browser. The copy for playback is stored only there.
 - The language model receives only the transcript and the question, never names, emails or student numbers, and only through a paid tier that does not train on prompts.
 - Recordings are analysed in Indonesia.
 - No recordings, transcripts, emails or student numbers are kept in logs, test fixtures, screenshots or the repository.
@@ -283,7 +284,7 @@ flowchart LR
 | Browser model runtime | LiteRT.js on WebGPU, ONNX as fallback | ONNX Runtime Web on WebGPU, WebAssembly on the CPU |
 | Content scoring | A hosted model to be chosen | Gemini 3.5 Flash on the paid tier |
 | Speech service host | A GPU machine or a laptop tunnel | Google Cloud Run in Jakarta, CPU only |
-| Recordings | Deleted right after processing | Kept 7 days for playback, then deleted |
+| Recordings | Deleted right after processing | Kept 7 days for playback, then deleted. Live video is kept only in the user's browser |
 | Target users | IT students and fresh graduates | Any field or industry, with questions written for roles outside the built-in list |
 | Added during development | | Plans and payments, clothing tip, clarity checks, role keywords and words to avoid, bilingual interface, dark theme, a second self-hosted deployment |
 

@@ -1,3 +1,4 @@
+import sessionSettings from "@echocv/shared/session.json";
 
 export type CaptureError = "denied" | "missing" | "busy" | "unsupported" | "error";
 
@@ -62,12 +63,31 @@ export function audioMimeType(
   return ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"].find(isSupported);
 }
 
-export function startAudioRecorder(stream: MediaStream): { stop: () => Promise<Blob> } {
+export function videoMimeType(
+  isSupported: (type: string) => boolean = (t) => MediaRecorder.isTypeSupported(t),
+): string | undefined {
+  return ["video/webm;codecs=vp8,opus", "video/webm", "video/mp4"].find(isSupported);
+}
+
+export type AnswerRecorder = { stop: () => Promise<Blob> };
+
+export function startAudioRecorder(stream: MediaStream): AnswerRecorder {
   const mimeType = audioMimeType();
-  const recorder = new MediaRecorder(
-    new MediaStream(stream.getAudioTracks()),
-    mimeType ? { mimeType } : undefined,
-  );
+  return record(new MediaStream(stream.getAudioTracks()), mimeType ? { mimeType } : undefined);
+}
+
+export function startVideoRecorder(stream: MediaStream): AnswerRecorder {
+  const { videoKbps, audioKbps } = sessionSettings.liveVideo;
+  const mimeType = videoMimeType();
+  return record(new MediaStream(stream.getTracks()), {
+    ...(mimeType ? { mimeType } : {}),
+    videoBitsPerSecond: videoKbps * 1000,
+    audioBitsPerSecond: audioKbps * 1000,
+  });
+}
+
+function record(stream: MediaStream, options?: MediaRecorderOptions): AnswerRecorder {
+  const recorder = new MediaRecorder(stream, options);
   const chunks: Blob[] = [];
   recorder.ondataavailable = (e) => {
     if (e.data.size > 0) chunks.push(e.data);

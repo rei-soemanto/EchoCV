@@ -136,7 +136,7 @@ While you answer, a small notice may remind you to look at the camera or to sit 
 
 After the last question, press **Finish the session**. EchoCV builds your report and opens it. This can take up to a minute.
 
-**Your privacy in Live mode.** Your video is analysed inside your browser and is never sent to the server. Only your voice and the analysis numbers (for example the percentage of eye contact) are sent.
+**Your privacy in Live mode.** Your video is analysed inside your browser and is never sent to the server. Only your voice and the analysis numbers (for example the percentage of eye contact) are sent. A copy of the video is kept only in the browser you practised in, for 7 days, so that you can watch the parts that were too fast in your report.
 
 ## 8. Upload mode: use a recording you already have
 
@@ -173,7 +173,7 @@ The score is AI practice feedback. It is not a prediction of a job interview res
 ![One answer in a report](images/en/07-report-answer.png)
 
 - A **timeline** of your answer with a mark at every moment that has a tip.
-- **Parts that were too fast**: press **Play** to hear that part of your own answer.
+- **Parts that were too fast**: press **Play** to watch and hear that part of your own answer.
 - **Time-stamped tips**: what happened and when, for example a filler word at 00:05, a long pause at 00:09, or your hand going to your face at 00:13. Each tip says what to try next time.
 - The **transcript** of what you said, with filler words underlined. Words that may have been hard to hear and words from a regional language are marked too.
 - **Going well** and **Can improve**: one strength and one suggestion for the content of the answer.
@@ -193,6 +193,8 @@ At the bottom of the report, open **Words to avoid in an interview**. Phrases th
 - Using a phrase from the words to avoid list, or not mentioning any of the role's skills in a role-specific answer, lowers relevance a little.
 
 **Playing back your answers.** The recording of each answer is kept for 7 days so you can play back the parts that were too fast. After that it is deleted automatically, and the report says the recording is no longer available. The scores, tips and transcript stay.
+
+The video of a Live answer is only in the browser you practised in. It is deleted when you sign out, when you clear the browser's data, or the next time you open EchoCV after 7 days. In another browser or on another device, the report plays only the sound. On a shared computer, sign out when you are done.
 
 **Other buttons.** **Email report** opens your email app with a summary of the report, so you can send it to yourself or to a mentor. **Practise again** starts a new session.
 
@@ -247,7 +249,7 @@ Open **Settings and privacy** in the side menu.
 **EchoCV's privacy promise**
 
 - EchoCV follows Indonesia's Personal Data Protection Law (UU PDP No. 27/2022).
-- In Live mode your video stays on your device.
+- In Live mode your video stays on your device. It is kept in your browser for 7 days for playback, and deleted when you sign out.
 - Answer audio and uploaded videos are deleted automatically after 7 days, unless you turned on model training or HR rating.
 - Your appearance is never scored.
 
@@ -266,5 +268,6 @@ Open **Settings and privacy** in the side menu.
 | The report is still being built | Wait up to a minute. If some answer content is not scored yet, press **Score the answer content again**. |
 | The video is refused in Upload mode | Use an MP4, MOV or WEBM file of up to 50 MB and 3 minutes, in which your face and voice are clear. |
 | The recording can no longer be played | It was deleted automatically after 7 days. The scores, tips and transcript are still in the report. |
+| The report plays only sound, without video | The video of a Live answer is only in the browser you practised in, and it is deleted when you sign out. Open the report in that browser. If you have signed out since the session, only the sound is left. |
 | The plan is not active after you paid | Wait a moment, then press **Check plan status**. |
 | You have used all sessions in your plan | Wait for the quota to reset, or choose a plan on the **Plans** page. |

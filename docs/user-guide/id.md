@@ -136,7 +136,7 @@ Selama Anda menjawab, sebuah catatan kecil bisa mengingatkan Anda untuk melihat 
 
 Setelah pertanyaan terakhir, tekan **Selesaikan sesi**. EchoCV menyusun laporan lalu membukanya. Ini bisa memakan waktu sampai satu menit.
 
-**Privasi Anda di mode Live.** Video Anda dianalisis di dalam peramban dan tidak pernah dikirim ke server. Yang dikirim hanya suara Anda dan angka hasil analisis (misalnya persentase kontak mata).
+**Privasi Anda di mode Live.** Video Anda dianalisis di dalam peramban dan tidak pernah dikirim ke server. Yang dikirim hanya suara Anda dan angka hasil analisis (misalnya persentase kontak mata). Salinan videonya disimpan hanya di peramban yang Anda pakai berlatih, selama 7 hari, agar Anda bisa menonton bagian yang terlalu cepat di laporan.
 
 ## 8. Mode Unggah: memakai rekaman yang sudah ada
 
@@ -173,7 +173,7 @@ Skor ini adalah latihan berbasis AI, bukan prediksi hasil wawancara kerja.
 ![Satu jawaban di laporan](images/id/07-report-answer.png)
 
 - **Garis waktu** jawaban Anda, dengan tanda di setiap momen yang punya kiat.
-- **Bagian yang terlalu cepat**: tekan **Putar** untuk mendengar bagian itu dari jawaban Anda sendiri.
+- **Bagian yang terlalu cepat**: tekan **Putar** untuk melihat dan mendengar bagian itu dari jawaban Anda sendiri.
 - **Kiat bertanda waktu**: apa yang terjadi dan kapan, misalnya kata pengisi di 00:05, jeda panjang di 00:09, atau tangan menyentuh wajah di 00:13. Setiap kiat menyebutkan apa yang bisa dicoba lain kali.
 - **Transkrip** ucapan Anda, dengan kata pengisi digarisbawahi. Kata yang mungkin kurang jelas terdengar dan kata dari bahasa daerah juga ditandai.
 - **Sudah baik** dan **Bisa ditingkatkan**: satu kekuatan dan satu saran untuk isi jawaban.
@@ -193,6 +193,8 @@ Di bagian bawah laporan, buka **Kata yang sebaiknya dihindari saat wawancara**. 
 - Memakai ungkapan dari daftar kata yang sebaiknya dihindari, atau tidak menyebut satu pun keahlian peran pada jawaban set teknis sesuai peran, sedikit menurunkan relevansi.
 
 **Memutar ulang jawaban.** Rekaman setiap jawaban disimpan selama 7 hari agar Anda bisa memutar ulang bagian yang terlalu cepat. Setelah itu rekaman dihapus otomatis, dan laporan memberi tahu bahwa rekaman sudah tidak tersedia. Skor, kiat dan transkrip tetap ada.
+
+Video jawaban Live hanya ada di peramban yang Anda pakai berlatih. Video itu dihapus saat Anda keluar dari akun, saat data peramban dihapus, atau saat Anda membuka EchoCV lagi setelah 7 hari. Di peramban atau perangkat lain, laporan hanya memutar suara. Jika memakai komputer bersama, keluarlah dari akun setelah selesai.
 
 **Tombol lain.** **Email laporan** membuka aplikasi email Anda dengan ringkasan laporan, sehingga bisa dikirim ke diri sendiri atau ke mentor. **Latihan lagi** memulai sesi baru.
 
@@ -247,7 +249,7 @@ Buka **Pengaturan dan privasi** di menu samping.
 **Jaminan privasi EchoCV**
 
 - EchoCV mengikuti Undang-Undang Pelindungan Data Pribadi (UU PDP No. 27/2022).
-- Di mode Live, video Anda tetap di perangkat Anda.
+- Di mode Live, video Anda tetap di perangkat Anda. Video disimpan di peramban selama 7 hari agar bisa diputar ulang, dan dihapus saat Anda keluar dari akun.
 - Audio jawaban dan video unggahan dihapus otomatis setelah 7 hari, kecuali Anda menyalakan pelatihan model atau penilaian HR.
 - Penampilan Anda tidak pernah dinilai.
 
@@ -266,5 +268,6 @@ Buka **Pengaturan dan privasi** di menu samping.
 | Laporan masih disusun | Tunggu sampai satu menit. Jika ada isi jawaban yang belum dinilai, tekan **Nilai ulang isi jawaban**. |
 | Video ditolak di mode Unggah | Pakai berkas MP4, MOV atau WEBM dengan ukuran maksimal 50 MB dan durasi maksimal 3 menit, dengan wajah dan suara yang jelas. |
 | Rekaman tidak bisa diputar lagi | Rekaman sudah dihapus otomatis setelah 7 hari. Skor, kiat dan transkrip masih ada di laporan. |
+| Laporan hanya memutar suara, tanpa video | Video jawaban Live hanya ada di peramban yang Anda pakai berlatih, dan dihapus saat Anda keluar dari akun. Buka laporan di peramban itu. Jika Anda sudah keluar dari akun setelah sesi, hanya suara yang tersisa. |
 | Paket belum aktif setelah membayar | Tunggu sebentar, lalu tekan **Periksa status paket**. |
 | Sesi di paket Anda sudah habis | Tunggu kuota kembali, atau pilih paket di halaman **Paket**. |

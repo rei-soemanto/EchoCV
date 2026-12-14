@@ -1,12 +1,41 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { isFresh, loadAnswerMedia } from "@/lib/report/playback";
+import { isFresh, loadAnswerMedia, loadPlayable } from "@/lib/report/playback";
 
 const SESSION = "11111111-1111-4111-8111-111111111111";
 
 function reply(status: number, body: unknown = {}) {
   return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 }
+
+describe("loadPlayable", () => {
+  const serverAudio = { ok: true as const, kind: "audio" as const, url: "https://storage/a.webm", expiresAt: 1, availableUntil: null };
+  const local = { blob: new Blob(["v"], { type: "video/webm" }), availableUntil: "2026-12-20T00:00:00.000Z" };
+
+  it("plays the video kept in this browser without asking the server", async () => {
+    const server = vi.fn(async () => serverAudio);
+    const media = await loadPlayable(SESSION, 1, { local: async () => local, server, objectUrl: () => "blob:1" });
+    expect(media).toEqual({
+      ok: true,
+      kind: "video",
+      url: "blob:1",
+      expiresAt: Infinity,
+      availableUntil: local.availableUntil,
+      local: true,
+    });
+    expect(isFresh(media)).toBe(true);
+    expect(server).not.toHaveBeenCalled();
+  });
+
+  it("uses the server recording when this browser has no video", async () => {
+    const media = await loadPlayable(SESSION, 1, {
+      local: async () => null,
+      server: async () => serverAudio,
+      objectUrl: () => "blob:1",
+    });
+    expect(media).toBe(serverAudio);
+  });
+});
 
 describe("loadAnswerMedia", () => {
   it("asks the media endpoint for the answer and returns a fresh link", async () => {

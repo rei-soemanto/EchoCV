@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { sessionRow } from "@/components/session-table";
 import { changeConsent, deleteAccount } from "@/lib/privacy";
@@ -38,6 +38,14 @@ describe("deleteAccount", () => {
     expect(await deleteAccount(answer(reply(204)))).toBeNull();
     expect(await deleteAccount(answer(reply(500, { error: "x" })))).toContain("tidak ada data yang hilang");
     expect(await deleteAccount(answer(new TypeError("offline")))).toContain("koneksi internet");
+  });
+
+  it("deletes the videos kept in this browser only when the account is really deleted", async () => {
+    const clear = vi.fn(async () => undefined);
+    await deleteAccount(answer(reply(500, { error: "x" })), "id", clear);
+    expect(clear).not.toHaveBeenCalled();
+    await deleteAccount(answer(reply(204)), "id", clear);
+    expect(clear).toHaveBeenCalledTimes(1);
   });
 });
 

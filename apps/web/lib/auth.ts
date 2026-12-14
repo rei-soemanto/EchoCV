@@ -3,6 +3,7 @@ import authConfig from "@echocv/shared/auth.json";
 import { ageOn, MINIMUM_AGE } from "@/lib/age";
 import { evaluatePassword } from "@/lib/password-strength";
 import { defineCopy, type Locale } from "@/lib/i18n/locale";
+import { clearLocalVideos } from "@/lib/practice/local-video";
 
 const COPY = defineCopy({
   id: {
@@ -134,9 +135,14 @@ export function resendCode(fetcher: typeof fetch = fetch, locale: Locale = "id")
   return postAuth("resend", {}, fetcher, locale);
 }
 
-export async function signOut(fetcher: typeof fetch = fetch): Promise<boolean> {
+export async function signOut(
+  fetcher: typeof fetch = fetch,
+  clearVideos: () => Promise<void> = clearLocalVideos,
+): Promise<boolean> {
   const res = await fetcher("/api/auth/sign-out", { method: "POST" }).catch(() => null);
-  return Boolean(res?.ok);
+  if (!res?.ok) return false;
+  await clearVideos();
+  return true;
 }
 
 export function birthDateError(value: string, today: Date = new Date(), locale: Locale = "id"): string | null {

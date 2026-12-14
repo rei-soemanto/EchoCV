@@ -1,5 +1,7 @@
+import { loadLocalVideo } from "@/lib/practice/local-video";
+
 export type AnswerMedia =
-  | { ok: true; kind: "audio" | "video"; url: string; expiresAt: number; availableUntil: string | null }
+  | { ok: true; kind: "audio" | "video"; url: string; expiresAt: number; availableUntil: string | null; local?: true }
   | { ok: false; reason: "gone" | "error" };
 
 const REFRESH_MARGIN_MS = 30_000;
@@ -34,6 +36,35 @@ export async function loadAnswerMedia(
     url: body.url,
     expiresAt: now() + Math.max(0, (body.expires_in ?? 0) * 1000 - REFRESH_MARGIN_MS),
     availableUntil: body.available_until ?? null,
+  };
+}
+
+type Sources = {
+  local: typeof loadLocalVideo;
+  server: typeof loadAnswerMedia;
+  objectUrl: (blob: Blob) => string;
+};
+
+const BROWSER_SOURCES: Sources = {
+  local: loadLocalVideo,
+  server: loadAnswerMedia,
+  objectUrl: (blob) => URL.createObjectURL(blob),
+};
+
+export async function loadPlayable(
+  sessionId: string,
+  answerIndex: number,
+  sources: { [K in keyof Sources]: (...args: Parameters<Sources[K]>) => ReturnType<Sources[K]> } = BROWSER_SOURCES,
+): Promise<AnswerMedia> {
+  const video = await sources.local(sessionId, answerIndex);
+  if (!video) return sources.server(sessionId, answerIndex);
+  return {
+    ok: true,
+    kind: "video",
+    url: sources.objectUrl(video.blob),
+    expiresAt: Infinity,
+    availableUntil: video.availableUntil,
+    local: true,
   };
 }
 

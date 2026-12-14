@@ -8,7 +8,7 @@
     size: A4;
     margin: 16mm 18mm 20mm;
     background: #f4f1ea;
-    @bottom-left { content: "Panduan Pengujian EchoCV  ·  v1.0  ·  halaman " counter(page);
+    @bottom-left { content: "Panduan Pengujian EchoCV  ·  v1.1  ·  halaman " counter(page);
       font: 8pt "Segoe UI", Arial, sans-serif; color: #5f5a4f; }
     @bottom-right { content: "echocv.ked.my.id";
       font: 8pt "Segoe UI", Arial, sans-serif; color: #5f5a4f; }
@@ -17,7 +17,7 @@
     size: A4;
     margin: 16mm 18mm 20mm;
     background: #f4f1ea;
-    @bottom-left { content: "EchoCV Testing Guide  ·  v1.0  ·  page " counter(page);
+    @bottom-left { content: "EchoCV Testing Guide  ·  v1.1  ·  page " counter(page);
       font: 8pt "Segoe UI", Arial, sans-serif; color: #5f5a4f; }
     @bottom-right { content: "echocv.ked.my.id";
       font: 8pt "Segoe UI", Arial, sans-serif; color: #5f5a4f; }
@@ -78,7 +78,7 @@
     <tr><td>Bantuan</td><td>Grup chat penguji: <mark>[tautan grup chat]</mark></td></tr>
     <tr><td>Gelombang 1</td><td>Rabu 16 sampai Minggu 20 Desember 2026, sekitar 60 menit. Jalankan semua tahap di bawah. Boleh dibagi ke beberapa hari.</td></tr>
     <tr><td>Gelombang 2</td><td>Rabu 23 sampai Kamis 24 Desember 2026, sekitar 30 menit. Uji lagi bagian yang gagal atau sudah diperbaiki.</td></tr>
-    <tr><td>Versi panduan</td><td>v1.0 (12 Desember 2026)</td></tr>
+    <tr><td>Versi panduan</td><td>v1.1 (14 Desember 2026)</td></tr>
   </table>
   <h2>1. Sebelum mulai</h2>
     <ul>
@@ -92,7 +92,7 @@
     </ul>
   <h2>2. Yang perlu Anda ketahui</h2>
     <ul>
-      <li>Di mode Live, video Anda dianalisis di dalam browser dan tidak pernah dikirim ke server. Yang dikirim hanya suara dan angka hasil analisis.</li>
+      <li>Di mode Live, video Anda dianalisis di dalam browser dan tidak pernah dikirim ke server. Yang dikirim hanya suara dan angka hasil analisis. Videonya disimpan hanya di browser Anda selama 7 hari agar bisa diputar di laporan, dan dihapus saat Anda keluar dari akun.</li>
       <li>Di mode Unggah, video Anda dikirim ke server. Rekaman suara dan video unggahan disimpan 7 hari, lalu dihapus otomatis. Suara bisa disimpan lebih lama hanya jika Anda menyalakan pelatihan model atau penilaian HR.</li>
       <li>Skor adalah umpan balik latihan, bukan prediksi hasil wawancara kerja.</li>
       <li>Saat menjawab, jangan menyebut data pribadi orang lain atau rahasia perusahaan.</li>
@@ -216,7 +216,7 @@
       <li>Jawab pertanyaan kedua dan ketiga dengan cara yang sama.</li>
       <li>Siapkan stopwatch untuk F13-02, lalu tekan "Selesaikan sesi".</li>
     </ol>
-    <p class="result"><b>Hasil yang benar:</b> Perekaman mulai sendiri setelah 15 detik, jawaban dianalisis di latar belakang, dan laporan terbuka setelah sesi selesai.</p>
+    <p class="result"><b>Hasil yang benar:</b> Waktu di bagian atas menghitung mundur, lalu menjadi merah dan berbunyi di 5 detik terakhir persiapan. Perekaman mulai sendiri setelah 15 detik, jawaban dianalisis di latar belakang, dan laporan terbuka setelah sesi selesai.</p>
   </div>
   <div class="scenario">
     <h4><span class="code">F13-02</span> Waktu sampai laporan terbuka</h4>
@@ -239,7 +239,7 @@
       <li>Jika ada bagian yang terlalu cepat, tekan "Putar".</li>
       <li>Cari kata pengisi, misalnya "eee", di transkrip.</li>
     </ol>
-    <p class="result"><b>Hasil yang benar:</b> Tanda membuka kiat pada detik itu, pemutaran memperdengarkan suara Anda sendiri, dan kata pengisi digarisbawahi.</p>
+    <p class="result"><b>Hasil yang benar:</b> Tanda membuka kiat pada detik itu, pemutaran menampilkan video jawaban Anda beserta suaranya, dan kata pengisi digarisbawahi. Di browser lain, atau setelah Anda keluar dari akun, hanya suara yang diputar.</p>
   </div>
   <div class="scenario">
     <h4><span class="code">F09-03</span> Kata yang dihindari dan email laporan</h4>
@@ -266,7 +266,7 @@
       <li>Saat menjawab pertanyaan 1, alihkan pandangan dari layar beberapa detik, lalu duduk membungkuk.</li>
       <li>Saat menjawab pertanyaan yang tadi dilewati, terus bicara sampai lewat 3 menit.</li>
     </ol>
-    <p class="result"><b>Hasil yang benar:</b> Muncul catatan singkat untuk melihat kamera atau duduk tegak. Perekaman berhenti sendiri di menit ke-3 dan jawaban terkirim.</p>
+    <p class="result"><b>Hasil yang benar:</b> Muncul catatan singkat untuk melihat kamera atau duduk tegak. Waktu menjadi merah dan berbunyi dua kali saat tersisa 15 detik, lalu berbunyi setiap detik di 5 detik terakhir. Perekaman berhenti sendiri di menit ke-3 dan jawaban terkirim.</p>
   </div>
   <div class="scenario">
     <h4><span class="code">F07-04</span> Koneksi terputus</h4>
@@ -411,7 +411,7 @@
     <tr><td>Help</td><td>Tester group chat: <mark>[group chat link]</mark></td></tr>
     <tr><td>Wave 1</td><td>Wednesday 16 to Sunday 20 December 2026, about 60 minutes. Run every stage below. You can split it over several days.</td></tr>
     <tr><td>Wave 2</td><td>Wednesday 23 to Thursday 24 December 2026, about 30 minutes. Test again what failed or has been fixed.</td></tr>
-    <tr><td>Guide version</td><td>v1.0 (12 December 2026)</td></tr>
+    <tr><td>Guide version</td><td>v1.1 (14 December 2026)</td></tr>
   </table>
   <h2>1. Before you start</h2>
     <ul>
@@ -425,7 +425,7 @@
     </ul>
   <h2>2. What you should know</h2>
     <ul>
-      <li>In Live mode, your video is analysed inside your browser and is never sent to the server. Only your voice and the analysis numbers are sent.</li>
+      <li>In Live mode, your video is analysed inside your browser and is never sent to the server. Only your voice and the analysis numbers are sent. The video is kept only in your browser for 7 days so you can play it in the report, and it is deleted when you sign out.</li>
       <li>In Upload mode, your video is sent to the server. Voice recordings and uploaded videos are kept for 7 days, then deleted automatically. Your voice is kept longer only if you turn on model training or HR rating.</li>
       <li>The score is practice feedback, not a prediction of a job interview result.</li>
       <li>When you answer, do not mention other people's personal data or company secrets.</li>
@@ -549,7 +549,7 @@
       <li>Answer the second and third questions the same way.</li>
       <li>Get a stopwatch ready for F13-02, then press "Finish the session".</li>
     </ol>
-    <p class="result"><b>Expected result:</b> Recording starts by itself after 15 seconds, answers are analysed in the background, and the report opens after the session ends.</p>
+    <p class="result"><b>Expected result:</b> The time at the top counts down, then turns red and beeps in the last 5 seconds of preparation. Recording starts by itself after 15 seconds, answers are analysed in the background, and the report opens after the session ends.</p>
   </div>
   <div class="scenario">
     <h4><span class="code">F13-02</span> Time to the report</h4>
@@ -572,7 +572,7 @@
       <li>If there is a part that was too fast, press "Play".</li>
       <li>Find a filler word, for example "um", in the transcript.</li>
     </ol>
-    <p class="result"><b>Expected result:</b> The mark opens the tip for that second, the playback plays your own voice, and filler words are underlined.</p>
+    <p class="result"><b>Expected result:</b> The mark opens the tip for that second, the playback shows the video of your answer with its sound, and filler words are underlined. In another browser, or after you sign out, only the sound is played.</p>
   </div>
   <div class="scenario">
     <h4><span class="code">F09-03</span> Words to avoid and Email report</h4>
@@ -599,7 +599,7 @@
       <li>While answering question 1, look away from the screen for a few seconds, then slouch.</li>
       <li>While answering the question you skipped, keep talking past 3 minutes.</li>
     </ol>
-    <p class="result"><b>Expected result:</b> A short notice reminds you to look at the camera or sit up. Recording stops by itself at 3 minutes and the answer is sent.</p>
+    <p class="result"><b>Expected result:</b> A short notice reminds you to look at the camera or sit up. The time turns red and beeps twice when 15 seconds are left, then beeps every second in the last 5 seconds. Recording stops by itself at 3 minutes and the answer is sent.</p>
   </div>
   <div class="scenario">
     <h4><span class="code">F07-04</span> Lost connection</h4>

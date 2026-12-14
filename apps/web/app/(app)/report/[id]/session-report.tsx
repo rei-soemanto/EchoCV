@@ -77,6 +77,9 @@ const COPY = defineCopy({
       gone: "Rekaman jawaban ini sudah dihapus otomatis setelah 7 hari, jadi bagian ini tidak bisa diputar lagi.",
       error: "Rekaman tidak bisa diputar. Coba lagi.",
       until: (date: string) => `Rekaman bisa diputar sampai ${date}, lalu dihapus otomatis.`,
+      localVideo: "Video ini hanya tersimpan di browser ini dan dihapus saat Anda keluar dari akun.",
+      soundOnly:
+        "Video latihan Live hanya tersimpan di browser tempat Anda merekamnya, sampai 7 hari atau sampai Anda keluar dari akun. Di sini hanya suara yang bisa diputar.",
       dateLocale: "id-ID",
     } satisfies FastPartsCopy,
     wholeAnswer: "Sepanjang jawaban",
@@ -150,6 +153,9 @@ const COPY = defineCopy({
       gone: "This answer's recording was deleted automatically after 7 days, so these parts can no longer be played.",
       error: "The recording could not be played. Try again.",
       until: (date: string) => `The recording can be played until ${date}, then it is deleted automatically.`,
+      localVideo: "This video is kept only in this browser and is deleted when you sign out.",
+      soundOnly:
+        "Live practice video is kept only in the browser you recorded it with, for 7 days or until you sign out. Only the sound can be played here.",
       dateLocale: "en-GB",
     } satisfies FastPartsCopy,
     wholeAnswer: "Whole answer",

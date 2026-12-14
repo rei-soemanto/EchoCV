@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { afterSignIn, birthDateError, newPasswordError, saveProfile, signIn, verifyCode, type ProfileForm } from "@/lib/auth";
+import { afterSignIn, birthDateError, newPasswordError, saveProfile, signIn, signOut, verifyCode, type ProfileForm } from "@/lib/auth";
 import { safeNextPath } from "@/lib/supabase/proxy";
 
 function fakeFetch(reply: Response | Error) {
@@ -124,5 +124,16 @@ describe("saveProfile", () => {
     [500, {}, "belum bisa dibuat"],
   ])("explains %i %j", async (status, body, text) => {
     expect(await saveProfile(form, fakeFetch(reply(status, body)).fetch)).toContain(text);
+  });
+});
+
+describe("signOut", () => {
+  it("deletes the videos kept in this browser once the user is signed out", async () => {
+    const clear = vi.fn(async () => undefined);
+    expect(await signOut(fakeFetch(new Response(null, { status: 500 })).fetch, clear)).toBe(false);
+    expect(await signOut(fakeFetch(new TypeError("offline")).fetch, clear)).toBe(false);
+    expect(clear).not.toHaveBeenCalled();
+    expect(await signOut(fakeFetch(new Response(null, { status: 204 })).fetch, clear)).toBe(true);
+    expect(clear).toHaveBeenCalledTimes(1);
   });
 });

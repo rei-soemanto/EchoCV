@@ -2,6 +2,7 @@
 export type OptionalConsents = { model_training: boolean; hr_rater_sharing: boolean };
 
 import { defineCopy, type Locale } from "@/lib/i18n/locale";
+import { clearLocalVideos } from "@/lib/practice/local-video";
 
 const COPY = defineCopy({
   id: {
@@ -48,7 +49,11 @@ export async function changeConsent(
   };
 }
 
-export async function deleteAccount(fetcher: typeof fetch = fetch, locale: Locale = "id"): Promise<string | null> {
+export async function deleteAccount(
+  fetcher: typeof fetch = fetch,
+  locale: Locale = "id",
+  clearVideos: () => Promise<void> = clearLocalVideos,
+): Promise<string | null> {
   const t = COPY[locale];
   const res = await fetcher("/api/account", {
     method: "DELETE",
@@ -56,7 +61,10 @@ export async function deleteAccount(fetcher: typeof fetch = fetch, locale: Local
     body: JSON.stringify({ confirm: "DELETE" }),
   }).catch(() => null);
   if (!res) return t.offline;
-  if (res.ok) return null;
+  if (res.ok) {
+    await clearVideos();
+    return null;
+  }
   if (res.status === 401) return t.expiredDelete;
   return t.deleteFailed;
 }

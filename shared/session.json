@@ -1,5 +1,5 @@
 {
-  "version": "0.6.0",
+  "version": "0.7.0",
   "questionsPerSession": 3,
   "quickStartQuestions": 1,
   "prepSeconds": 15,
@@ -8,6 +8,11 @@
     "prepWarningSeconds": 5,
     "answerWarningSeconds": 15,
     "answerFinalBeepSeconds": 5
+  },
+  "liveVideo": {
+    "videoKbps": 600,
+    "audioKbps": 64,
+    "keepDays": 7
   },
   "maxContentAttempts": 3,
   "calibrationSeconds": 5,

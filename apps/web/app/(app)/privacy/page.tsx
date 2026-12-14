@@ -23,7 +23,7 @@ const COPY = {
       ],
       [
         "Video Tetap di Perangkat",
-        "Pada mode Live, video webcam dianalisis langsung di browser. Nol byte rekaman video dikirim ke server.",
+        "Pada mode Live, video webcam dianalisis langsung di browser. Rekamannya disimpan hanya di browser ini selama 7 hari agar bisa Anda putar di laporan, lalu dihapus saat Anda membuka EchoCV lagi, atau langsung saat Anda keluar dari akun. Nol byte rekaman video dikirim ke server.",
       ],
       [
         "Rekaman Dihapus Otomatis",
@@ -46,7 +46,7 @@ const COPY = {
       ],
       [
         "Video stays on your device",
-        "In Live mode, your webcam video is analysed in the browser. Not a single byte of video is sent to the server.",
+        "In Live mode, your webcam video is analysed in the browser. The recording is kept only in this browser for 7 days so you can play it in your report, then deleted the next time you open EchoCV, or at once when you sign out. Not a single byte of video is sent to the server.",
       ],
       [
         "Recordings deleted automatically",

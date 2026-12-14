@@ -11,9 +11,10 @@ import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { useMediaCapture } from "@/hooks/use-media-capture";
 import { type Beeper, createBeeper } from "@/lib/audio/beep";
-import { startAudioRecorder } from "@/lib/media";
+import { type AnswerRecorder, startAudioRecorder, startVideoRecorder } from "@/lib/media";
 import { completeUpload, type SubmitResult, submitAnswer, type UploadTicket } from "@/lib/practice/answer-upload";
 import { finishSession } from "@/lib/practice/finish-session";
+import { deleteLocalVideo, replaceLocalVideo } from "@/lib/practice/local-video";
 import {
   formatClock,
   hintText,
@@ -96,8 +97,10 @@ const COPY = defineCopy({
     guide2: (minutes: number) => `Jawab sampai ${minutes} menit sambil melihat kamera, lalu tekan `,
     guide3a: " bisa dipakai sekali per pertanyaan. ",
     guide3b: " melanjutkan tanpa jawaban; Anda bisa kembali menjawabnya sebelum sesi selesai.",
-    guide4:
-      "Video dianalisis di perangkat ini. Hanya suara dan angka hasil analisis yang dikirim, di latar belakang, jadi Anda bisa langsung lanjut ke pertanyaan berikutnya.",
+    guide4: (days: number) =>
+      `Video dianalisis di perangkat ini dan tidak pernah dikirim ke server. Rekamannya disimpan hanya di browser ini selama ${days} hari agar bisa Anda putar di laporan, dan dihapus saat Anda keluar dari akun.`,
+    guide5:
+      "Hanya suara dan angka hasil analisis yang dikirim, di latar belakang, jadi Anda bisa langsung lanjut ke pertanyaan berikutnya.",
     prepText: "Tarik napas, lalu jawab dengan urutan: Situasi, Tugas, Aksi, Hasil. Perekaman mulai otomatis saat hitungan selesai.",
     recordText: (minutes: number) => `Jawab dengan tenang. Perekaman berhenti otomatis setelah ${minutes} menit.`,
     preparingCamera: "Menyiapkan kamera dan analisis…",
@@ -170,8 +173,10 @@ const COPY = defineCopy({
     guide2: (minutes: number) => `Answer for up to ${minutes} minutes while looking at the camera, then press `,
     guide3a: " can be used once per question. ",
     guide3b: " moves on without an answer; you can come back to it before the session ends.",
-    guide4:
-      "Your video is analysed on this device. Only your voice and the analysis numbers are sent, in the background, so you can move straight on to the next question.",
+    guide4: (days: number) =>
+      `Your video is analysed on this device and never sent to the server. The recording is kept only in this browser for ${days} days so you can play it in your report, and it is deleted when you sign out.`,
+    guide5:
+      "Only your voice and the analysis numbers are sent, in the background, so you can move straight on to the next question.",
     prepText: "Take a breath, then answer in this order: Situation, Task, Action, Result. Recording starts when the countdown ends.",
     recordText: (minutes: number) => `Answer calmly. Recording stops by itself after ${minutes} minutes.`,
     preparingCamera: "Preparing the camera and analysis…",
@@ -245,7 +250,8 @@ export function InterviewRoom({
   const lastRemaining = useRef<number | null>(null);
   const beeper = useRef<Beeper | null>(null);
   const take = useRef<{
-    recorder: { stop: () => Promise<Blob> };
+    recorder: AnswerRecorder;
+    videoRecorder: AnswerRecorder | null;
     answer: AnswerTracker | null;
     behaviour: BehaviourTracker | null;
     stopLoops: () => void;
@@ -296,6 +302,7 @@ export function InterviewRoom({
     take.current = null;
     if (!current) return null;
     current.stopLoops();
+    const stoppingVideo = current.videoRecorder?.stop().catch(() => null) ?? Promise.resolve(null);
     const audio = await current.recorder.stop().catch(() => null);
     if (!keep || !audio) return null;
     const durationMs = performance.now() - current.startedAt;
@@ -308,8 +315,9 @@ export function InterviewRoom({
           current.behaviour?.clothing() ?? null,
         )
       : null;
+    void stoppingVideo.then((video) => replaceLocalVideo(sessionId, position, video));
     return { audio, metrics };
-  }, [index, questions]);
+  }, [index, questions, sessionId]);
 
   const startTake = useCallback(() => {
     const video = videoRef.current;
@@ -341,9 +349,16 @@ export function InterviewRoom({
       setMessage(copy.recordFailed);
       return go("rerecord");
     }
+    let videoRecorder: AnswerRecorder | null = null;
+    try {
+      videoRecorder = startVideoRecorder(stream);
+    } catch {
+      videoRecorder = null;
+    }
     setMessage(null);
     take.current = {
       recorder,
+      videoRecorder,
       answer,
       behaviour,
       stopLoops: () => stops.forEach((stop) => stop()),
@@ -492,8 +507,9 @@ export function InterviewRoom({
       setMessage(copy.skipFailed);
       return go(from);
     }
+    void deleteLocalVideo(sessionId, question.position);
     nextQuestion("skipped");
-  }, [copy, endTake, go, nextQuestion, phase, question]);
+  }, [copy, endTake, go, nextQuestion, phase, question, sessionId]);
 
   const restart = useCallback(async () => {
     await endTake(false);
@@ -548,6 +564,7 @@ export function InterviewRoom({
       take.current = null;
       current?.stopLoops();
       void current?.recorder.stop().catch(() => null);
+      void current?.videoRecorder?.stop().catch(() => null);
     },
     [],
   );
@@ -713,7 +730,8 @@ export function InterviewRoom({
                 <strong>{copy.skip}</strong>
                 {copy.guide3b}
               </li>
-              <li>{copy.guide4}</li>
+              <li>{copy.guide4(sessionSettings.liveVideo.keepDays)}</li>
+              <li>{copy.guide5}</li>
             </ol>
           ) : (
             <p className="text-body text-ink-secondary">

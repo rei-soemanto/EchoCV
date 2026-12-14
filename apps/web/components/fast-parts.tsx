@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { TimecodeTape } from "@/components/report-parts";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
-import { isFresh, loadAnswerMedia, type AnswerMedia } from "@/lib/report/playback";
+import { isFresh, loadAnswerMedia, loadPlayable, type AnswerMedia } from "@/lib/report/playback";
 import type { FastestWindow } from "@/lib/report/view";
 
 export type FastPartsCopy = {
@@ -19,6 +19,8 @@ export type FastPartsCopy = {
   gone: string;
   error: string;
   until: (date: string) => string;
+  localVideo: string;
+  soundOnly: string;
   dateLocale: string;
 };
 
@@ -69,14 +71,23 @@ export function FastParts({
   const element = useRef<Player | null>(null);
   const holder = useRef<HTMLDivElement>(null);
   const stopAt = useRef<number>(0);
+  const localUrl = useRef<string | null>(null);
 
   useEffect(
     () => () => {
       element.current?.pause();
       element.current?.remove();
+      if (localUrl.current) URL.revokeObjectURL(localUrl.current);
     },
     [],
   );
+
+  const keep = (next: AnswerMedia) => {
+    if (localUrl.current) URL.revokeObjectURL(localUrl.current);
+    localUrl.current = next.ok && next.local ? next.url : null;
+    setMedia(next);
+    return next;
+  };
 
   const stop = () => {
     element.current?.pause();
@@ -109,6 +120,21 @@ export function FastParts({
     return element.current;
   };
 
+  const start = async (source: AnswerMedia, index: number): Promise<boolean> => {
+    if (!source.ok) return false;
+    const stretch = stretches[index];
+    try {
+      const player = ensurePlayer(source.kind, source.url);
+      stopAt.current = stretch.endMs;
+      await seek(player, stretch.startMs / 1000);
+      await player.play();
+      setPlaying(index);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
   const play = async (index: number) => {
     if (playing === index) return stop();
     stop();
@@ -116,25 +142,19 @@ export function FastParts({
     let current = media;
     if (!isFresh(current)) {
       setLoading(index);
-      current = await loadAnswerMedia(sessionId, answerIndex);
-      setMedia(current);
+      current = keep(await loadPlayable(sessionId, answerIndex));
       setLoading(null);
     }
-    if (!current.ok) {
-      if (current.reason === "error") setFailed(true);
-      return;
+    if (await start(current, index)) return;
+    if (current.ok && current.local) {
+      setLoading(index);
+      const server = keep(await loadAnswerMedia(sessionId, answerIndex));
+      setLoading(null);
+      if (await start(server, index)) return;
+      current = server;
     }
-    const stretch = stretches[index];
-    try {
-      const player = ensurePlayer(current.kind, current.url);
-      stopAt.current = stretch.endMs;
-      await seek(player, stretch.startMs / 1000);
-      await player.play();
-      setPlaying(index);
-    } catch {
-      setFailed(true);
-      setPlaying(null);
-    }
+    setPlaying(null);
+    if (current.ok || current.reason === "error") setFailed(true);
   };
 
   const gone = media !== null && !media.ok && media.reason === "gone";
@@ -190,7 +210,13 @@ export function FastParts({
             {copy.error}
           </p>
         )}
-        {until && <p className="text-caption text-ink-secondary">{copy.until(until)}</p>}
+        {until && (
+          <p className="text-caption text-ink-secondary">
+            {copy.until(until)}
+            {media?.ok && media.local && ` ${copy.localVideo}`}
+          </p>
+        )}
+        {media?.ok && media.kind === "audio" && <p className="text-caption text-ink-secondary">{copy.soundOnly}</p>}
       </div>
     </div>
   );

@@ -48,7 +48,7 @@ Validates hardware check and baseline calibration prior to live practice.
   - Prompts for browser webcam and microphone access with clear guidance.
   - Live video preview shows framing guide. Mic level indicator reflects ambient audio input.
   - 5-second calibration establishes individual eye-contact baseline (looking at camera vs looking at screen).
-  - Video stream never leaves client browser (BR-04).
+  - Video stream never leaves client browser (BR-04). The playback copy is kept only in that browser for 7 days (`liveVideo` in `shared/session.json`).
 - **Flow Tests**:
   - `TC-CALIB-01 (Main Flow)`: User grants camera and mic access, aligns face in guide, completes 5-second calibration countdown. Threshold baseline is computed and stored.
   - `TC-CALIB-02 (Exception - Permission Denied)`: User denies camera or mic access. App displays clear error message and instructions to enable permissions in browser settings.
@@ -70,6 +70,7 @@ Validates the real-time webcam practice room, timer, hints, and answer recording
   - `TC-ROOM-03 (Alternative - Skip Question)`: User chooses to skip question. Session advances to subsequent question without saving incomplete metrics.
   - `TC-ROOM-04 (Exception - Max Duration Timeout)`: User reaches 3-minute hard ceiling. System automatically stops recording and proceeds to analysis submission.
   - `TC-ROOM-05 (Time warning)`: User lets the preparation run out, then answers until the limit. The red timer and the beeps start at 5 seconds and at 15 seconds left, and stop when the answer is finished, skipped or restarted.
+  - `TC-ROOM-06 (Live video playback)`: User finishes an answer with a part that was too fast, then plays that part in the report. It plays with video in the same browser. In another browser, or after signing out and in again, it plays only sound with a note that explains why.
 
 ### UC-05: Upload Practice Mode
 Validates offline video file upload and server-side processing pipeline.
@@ -122,7 +123,7 @@ Validates feedback report rendering, score visualizations, and disclaimers.
 |---|---|---|---|
 | BR-01 | Self-registration requires age 18+ | Form submission test with age boundaries (17 vs 18) | Under 18 blocked with error |
 | BR-02 | Analysis consent required; training/sharing optional | Auth consent form checks | Mandatory required; optional default off |
-| BR-04 | Live mode raw video never leaves browser | Network payload inspection | Zero video bytes transmitted in live mode |
+| BR-04 | Live mode raw video never leaves browser | Network payload inspection; check the browser's IndexedDB after sign-out | Zero video bytes transmitted in live mode; no Live video left after sign-out |
 | BR-05 | Answer audio & video deleted post-analysis | Storage bucket audit post-report generation | Files deleted unless explicit consent granted |
 | BR-08 | AI practice disclaimer on all reports | DOM assertion on report page | Disclaimer visible above the fold |
 | BR-09 | Protected attributes not scored; smile is feedback only | Rubric calculation unit tests | Smile weight = 0 in overall score sum |

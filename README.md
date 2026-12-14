@@ -5,7 +5,7 @@ an answer is delivered in Indonesian or English (eye contact, posture, smile, fi
 pauses, voice) and on the answer's content (STAR structure, relevance, clarity). Users practise
 live on their webcam, where video never leaves the browser, or upload a recorded answer.
 
-Try it at https://echocv-beta.vercel.app or https://echocv.ked.my.id.
+Try it at https://echocv.ked.my.id.
 
 ## Documentation
 
@@ -111,7 +111,6 @@ Model weights (use the Hugging Face Hub), datasets, interview recordings and `.e
 | Speech service deployment image, checked and published by CI | Done |
 | Speech service hosted on Google Cloud Run in Jakarta | Done |
 | More accurate transcripts and a faster start of a practice session | Done |
-| Web app hosted on Vercel at echocv-beta.vercel.app | Done |
 | Web app self-hosted at echocv.ked.my.id, with automatic deployment from GitHub Actions | Done |
 | Live practice from session setup through calibration and the interview room to analysed answers | Done |
 | Quick start: a one-question "introduce yourself" session | Done |
@@ -191,8 +190,8 @@ Model weights (use the Hugging Face Hub), datasets, interview recordings and `.e
 - The speech service can now analyse an uploaded answer video in one request: the video's audio gets the usual speech analysis, and sampled frames go through the same face, pose, object and behaviour models as the browser to give eye contact, smile and posture events. With no calibration step, upload mode measures against the first seconds of the answer and says so, so the report can mark it as less precise than Live mode. The video is deleted as soon as the request ends. On a laptop CPU a video takes about as long as it plays, and on two of the team's answers eye contact came within a percentage point of the calibration measurements.
 - The speech service now has a deployment image that CI builds, starts and checks on every pull request, then publishes on every merge. A host only needs Docker and three settings: on first start the container downloads its models itself, and the service is then reached over https by the web app.
 - The speech service now runs on Google Cloud Run in Jakarta, so answers are analysed in Indonesia: audio and video analysis both work on the hosted service. It scales to zero when nobody practises, keeps its models in a private bucket so a cold start downloads nothing, and accepts only requests with the backend's service key.
-- The web app is live at https://echocv-beta.vercel.app, hosted on Vercel in Singapore next to the database. It talks to the hosted speech service, downloads the browser models while it builds, and keeps its keys in Vercel's hidden settings instead of the repository.
-- The web app now also runs on the team's own server at https://echocv.ked.my.id over HTTPS, and deletes expired recordings there every day. A GitHub Actions workflow builds each change to the main branch and copies it to the server once the checks pass; it starts working after the server's SSH secrets are added to the repository. Google sign-in returns to the right address on a self-hosted server.
+- The web app first went online on Vercel. It talks to the hosted speech service, downloads the browser models while it builds, and keeps its keys in the host's settings instead of the repository.
+- The web app now runs on the team's own server at https://echocv.ked.my.id over HTTPS, which replaces Vercel, and deletes expired recordings there every day. A GitHub Actions workflow builds each change to the main branch and copies it to the server once the checks pass; it starts working after the server's SSH secrets are added to the repository. Google sign-in returns to the right address on a self-hosted server.
 - Leftover answer recordings are now cleaned up automatically every night at 02:00 WIB by a scheduled job on the host, and the build steps live in the repository instead of only in the host's settings.
 - Transcripts are more accurate: measured against hand-corrected answers, the speech service now gets about 11 in 100 words wrong instead of 13, with half as many missing words in Indonesian, for about 5% more processing time. A practice session also opens faster: the face, pose and behaviour models start loading during the device check, load at the same time instead of one after another, and are reused from calibration instead of being loaded twice.
 - Upload mode now accepts answer videos of up to 50 MB and 3 minutes, the same 3 minutes as a live answer. Every video it accepts can be stored and fully analysed, instead of being refused by storage or stopped halfway through a long analysis.

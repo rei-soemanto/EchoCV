@@ -125,6 +125,8 @@ A normal session has 3 questions. For each question:
 2. Answer while looking at the camera. You have up to **3 minutes**; recording stops by itself after that.
 3. Press **Finish and analyse** when you are done. Your answer is analysed in the background, so you can move straight to the next question.
 
+The timer at the top always counts down the time you have left. It turns red and pulses for the last **5 seconds** of preparation and the last **15 seconds** of your answer. You also hear a short beep each second for the last 5 seconds of preparation, two beeps when 15 seconds are left to answer, and a beep each second for the last 5 seconds.
+
 Other buttons:
 
 - **Restart answer** records the answer again. You can use it once per question.

@@ -1,6 +1,7 @@
 "use client";
 
 import sessionSettings from "@echocv/shared/session.json";
+import { Clock } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -9,10 +10,19 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { useMediaCapture } from "@/hooks/use-media-capture";
+import { type Beeper, createBeeper } from "@/lib/audio/beep";
 import { startAudioRecorder } from "@/lib/media";
 import { completeUpload, type SubmitResult, submitAnswer, type UploadTicket } from "@/lib/practice/answer-upload";
 import { finishSession } from "@/lib/practice/finish-session";
-import { formatClock, hintText, isGuideSeen, markGuideSeen } from "@/lib/practice/room";
+import {
+  formatClock,
+  hintText,
+  isGuideSeen,
+  isTimeWarning,
+  markGuideSeen,
+  phaseLimitMs,
+  timerCue,
+} from "@/lib/practice/room";
 import { useLocale } from "@/lib/i18n/client";
 import { defineCopy } from "@/lib/i18n/locale";
 import { createClient } from "@/lib/supabase/client";
@@ -58,7 +68,11 @@ const COPY = defineCopy({
     paused: "Jeda",
     micLevel: "Level suara mikrofon",
     prepLeft: "Sisa waktu persiapan",
-    answerLength: "Lama jawaban",
+    answerLeft: "Sisa waktu menjawab",
+    timeLeft: "Sisa waktu",
+    almostOut: "Hampir habis",
+    warnPrep: (seconds: number) => `Perekaman mulai dalam ${seconds} detik.`,
+    warnAnswer: (seconds: number) => `Sisa ${seconds} detik untuk menjawab.`,
     questionOf: (n: number, total: number) => `Pertanyaan ${n} dari ${total}`,
     beforeStart: "Sebelum mulai",
     almostDone: "Hampir selesai",
@@ -127,7 +141,11 @@ const COPY = defineCopy({
     paused: "Paused",
     micLevel: "Microphone level",
     prepLeft: "Preparation time left",
-    answerLength: "Answer length",
+    answerLeft: "Answer time left",
+    timeLeft: "Time left",
+    almostOut: "Almost out",
+    warnPrep: (seconds: number) => `Recording starts in ${seconds} seconds.`,
+    warnAnswer: (seconds: number) => `${seconds} seconds left to answer.`,
     questionOf: (n: number, total: number) => `Question ${n} of ${total}`,
     beforeStart: "Before you start",
     almostDone: "Almost done",
@@ -189,9 +207,6 @@ type Job = {
   message?: string;
 };
 
-const PREP_MS = sessionSettings.prepSeconds * 1000;
-const MAX_MS = sessionSettings.maxAnswerSeconds * 1000;
-
 
 export function InterviewRoom({
   sessionId,
@@ -227,6 +242,8 @@ export function InterviewRoom({
 
   const models = useRef<{ face: FaceModel | null; posture: PostureModels | null } | null>(null);
   const phaseStart = useRef(0);
+  const lastRemaining = useRef<number | null>(null);
+  const beeper = useRef<Beeper | null>(null);
   const take = useRef<{
     recorder: { stop: () => Promise<Blob> };
     answer: AnswerTracker | null;
@@ -242,6 +259,7 @@ export function InterviewRoom({
 
   const go = useCallback((next: Phase) => {
     phaseStart.current = performance.now();
+    lastRemaining.current = null;
     setPhaseStartedAt(phaseStart.current);
     setNow(phaseStart.current);
     setPhase(next);
@@ -261,6 +279,15 @@ export function InterviewRoom({
     });
     return () => {
       cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    const sounds = createBeeper();
+    beeper.current = sounds;
+    return () => {
+      beeper.current = null;
+      sounds.close();
     };
   }, []);
 
@@ -500,12 +527,16 @@ export function InterviewRoom({
     const timer = setInterval(() => {
       const t = performance.now();
       setNow(t);
-      const elapsed = t - phaseStart.current;
-      if (phase === "prep" && elapsed >= PREP_MS) startTake();
+      const limit = phaseLimitMs(phase);
+      const remaining = limit - (t - phaseStart.current);
+      const cue = timerCue(phase, lastRemaining.current ?? limit, remaining);
+      lastRemaining.current = remaining;
+      if (cue) beeper.current?.play(cue, phase === "recording");
+      if (phase === "prep" && remaining <= 0) startTake();
       if (phase === "recording") {
         const current = take.current;
         setHints(hintText(current?.answer?.hint() ?? null, current?.behaviour?.active() ?? [], locale));
-        if (elapsed >= MAX_MS) void finishAnswer();
+        if (remaining <= 0) void finishAnswer();
       }
     }, 250);
     return () => clearInterval(timer);
@@ -550,9 +581,10 @@ export function InterviewRoom({
     );
   }
 
-  const elapsed = Math.max(0, now - phaseStartedAt);
-  const clock =
-    phase === "prep" ? formatClock(PREP_MS - elapsed) : phase === "recording" ? formatClock(elapsed) : "--:--";
+  const timed = phase === "prep" || phase === "recording" ? phase : null;
+  const remaining = timed ? phaseLimitMs(timed) - Math.max(0, now - phaseStartedAt) : 0;
+  const clock = timed ? formatClock(remaining) : "--:--";
+  const warning = timed !== null && isTimeWarning(timed, remaining);
   const total = questions.length;
   const shown = Math.min(index + 1, total);
   const busy = phase === "finishing";
@@ -561,14 +593,14 @@ export function InterviewRoom({
 
   return (
     <div className="flex min-h-full flex-1 flex-col">
-      <div className="flex items-center justify-between gap-4 bg-surface-inverse px-4 py-4 text-ink-inverse md:px-12">
+      <div className="sticky top-0 z-20 grid grid-cols-[1fr_auto_1fr] items-center gap-3 bg-surface-inverse px-4 py-3 text-ink-inverse md:px-12">
         <div className="flex items-center gap-3">
           <p className="text-label flex items-center gap-2">
             {phase === "recording" && <Image src="/icons/record.svg" alt="" width={16} height={16} />}
             {phase === "prep" ? copy.prep : phase === "recording" ? copy.recording : busy ? copy.analysing : copy.paused}
           </p>
           {phase === "recording" && (
-            <div className="flex items-center gap-1 border-l border-ink-inverse/30 pl-2" title={copy.micLevel}>
+            <div className="hidden items-center gap-1 border-l border-ink-inverse/30 pl-2 sm:flex" title={copy.micLevel}>
               {Array.from({ length: 5 }, (_, i) => {
                 const lit = level > i * 0.12;
                 return (
@@ -581,10 +613,27 @@ export function InterviewRoom({
             </div>
           )}
         </div>
-        <p className="font-mono text-[13px] leading-[18px]" aria-label={phase === "prep" ? copy.prepLeft : copy.answerLength}>
-          {clock}
+        <div
+          role="timer"
+          aria-label={phase === "prep" ? copy.prepLeft : copy.answerLeft}
+          data-warning={warning}
+          className={`flex items-center gap-2 rounded-lg px-3 py-1 md:gap-3 md:px-4 ${
+            warning ? "timer-pulse bg-danger-fill text-ink-inverse dark:text-ink-on-accent" : ""
+          }`}
+        >
+          <Clock aria-hidden strokeWidth={1.75} className="size-6 shrink-0" />
+          <span className="flex flex-col">
+            <span className="text-timer">{clock}</span>
+            <span className="text-caption">{warning ? copy.almostOut : copy.timeLeft}</span>
+          </span>
+        </div>
+        <p className="text-body-sm text-right">{copy.questionOf(shown, total)}</p>
+        <p aria-live="polite" className="sr-only">
+          {warning &&
+            (timed === "prep"
+              ? copy.warnPrep(sessionSettings.timer.prepWarningSeconds)
+              : copy.warnAnswer(sessionSettings.timer.answerWarningSeconds))}
         </p>
-        <p className="text-body-sm">{copy.questionOf(shown, total)}</p>
       </div>
 
       <div className="flex flex-1 flex-col-reverse gap-10 px-4 pt-10 pb-12 md:px-16 md:pt-16 lg:flex-row lg:gap-16">

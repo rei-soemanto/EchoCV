@@ -40,6 +40,7 @@
   --color-success-bg: var(--status-success-bg);
   --color-warning-fill: var(--status-warning-fill);
   --color-warning-bg: var(--status-warning-bg);
+  --color-danger-fill: var(--status-danger-fill);
   --color-danger-bg: var(--status-danger-bg);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
@@ -110,6 +111,7 @@
   --status-success-bg: #e3eedb;
   --status-warning-fill: #d69a2d;
   --status-warning-bg: #f6ead0;
+  --status-danger-fill: #b8443b;
   --status-danger-bg: #f4dcd8;
   --shadow-hard: #1c1b18;
 
@@ -172,6 +174,7 @@
   --status-success-bg: #17271a;
   --status-warning-fill: #e0a93a;
   --status-warning-bg: #2b2212;
+  --status-danger-fill: #d9675d;
   --status-danger-bg: #2e1714;
   --shadow-hard: #77715f;
 }
@@ -215,6 +218,7 @@
 @utility text-body-sm { font-size: 14px; line-height: 21px; }
 @utility text-label { font-weight: 600; font-size: 14px; line-height: 20px; }
 @utility text-caption { font-size: 12px; line-height: 16px; }
+@utility text-timer { font-family: var(--font-mono); font-weight: 600; font-size: 28px; line-height: 34px; font-variant-numeric: tabular-nums; }
 @utility text-number { font-family: var(--font-display); font-weight: 400; font-size: 56px; line-height: 60px; }
 
 @keyframes swirl-drift {
@@ -320,6 +324,11 @@
   0%, 100% { opacity: 1; transform: scale(1); }
   50% { opacity: 0.35; transform: scale(0.7); }
 }
+@keyframes timer-pulse {
+  0%, 100% { opacity: 1; transform: scale(1.06); }
+  50% { opacity: 0.7; transform: scale(1); }
+}
+.timer-pulse { animation: timer-pulse 1s ease-in-out infinite; }
 @keyframes page-in {
   from { opacity: 0; transform: translateY(10px); }
   to { opacity: 1; transform: none; }
@@ -347,6 +356,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .rec-dot { animation: none; }
+  .timer-pulse { animation: none; }
   .page-in { animation: none; }
 }
 

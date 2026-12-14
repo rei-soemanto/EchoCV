@@ -59,7 +59,8 @@ Validates the real-time webcam practice room, timer, hints, and answer recording
 
 - **Acceptance Criteria**:
   - Displays question text, question counter (e.g. Question 1 of 3), and 15-second prep countdown (`questionsPerSession` and `prepSeconds` in `shared/session.json`).
-  - Answer recording supports up to 3 minutes (`maxAnswerSeconds` in `shared/session.json`) with visible recording indicator and timer.
+  - Answer recording supports up to 3 minutes (`maxAnswerSeconds` in `shared/session.json`) with visible recording indicator and a timer that counts down.
+  - The timer turns red, pulses and shows "Almost out" for the last 5 seconds of preparation and the last 15 seconds of the answer. It beeps once per second for the last 5 seconds of preparation, twice at 15 seconds left to answer, and once per second for the last 5 seconds (`timer` in `shared/session.json`). With reduced motion it turns red without pulsing.
   - Non-intrusive live visual hints appear as badges (e.g. eye contact reminder, posture correction).
   - User can restart answer once per question, or skip to next question.
   - Finishing answer stops recording, collects local visual metrics JSON, and stores audio file.
@@ -68,6 +69,7 @@ Validates the real-time webcam practice room, timer, hints, and answer recording
   - `TC-ROOM-02 (Alternative - Restart Answer)`: User clicks "Restart answer" within question limits. Recording resets to zero, previous attempt discarded, restart option disabled for remaining attempt.
   - `TC-ROOM-03 (Alternative - Skip Question)`: User chooses to skip question. Session advances to subsequent question without saving incomplete metrics.
   - `TC-ROOM-04 (Exception - Max Duration Timeout)`: User reaches 3-minute hard ceiling. System automatically stops recording and proceeds to analysis submission.
+  - `TC-ROOM-05 (Time warning)`: User lets the preparation run out, then answers until the limit. The red timer and the beeps start at 5 seconds and at 15 seconds left, and stop when the answer is finished, skipped or restarted.
 
 ### UC-05: Upload Practice Mode
 Validates offline video file upload and server-side processing pipeline.

@@ -1,9 +1,14 @@
 {
-  "version": "0.5.0",
+  "version": "0.6.0",
   "questionsPerSession": 3,
   "quickStartQuestions": 1,
   "prepSeconds": 15,
   "maxAnswerSeconds": 180,
+  "timer": {
+    "prepWarningSeconds": 5,
+    "answerWarningSeconds": 15,
+    "answerFinalBeepSeconds": 5
+  },
   "maxContentAttempts": 3,
   "calibrationSeconds": 5,
   "calibrationMinFaceFraction": 0.6,

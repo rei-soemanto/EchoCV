@@ -125,6 +125,8 @@ Satu sesi biasa berisi 3 pertanyaan. Untuk setiap pertanyaan:
 2. Jawab sambil melihat kamera. Waktu menjawab maksimal **3 menit**; setelah itu perekaman berhenti sendiri.
 3. Tekan **Selesai dan analisis** setelah selesai. Jawaban dianalisis di latar belakang, jadi Anda bisa langsung lanjut ke pertanyaan berikutnya.
 
+Penghitung waktu di bagian atas selalu menghitung mundur sisa waktu Anda. Warnanya berubah merah dan berdenyut selama **5 detik** terakhir persiapan dan **15 detik** terakhir jawaban. Anda juga mendengar bunyi pendek setiap detik selama 5 detik terakhir persiapan, dua bunyi saat waktu menjawab tersisa 15 detik, dan bunyi setiap detik selama 5 detik terakhir.
+
 Tombol lain:
 
 - **Ulangi jawaban** merekam ulang jawaban. Tombol ini bisa dipakai satu kali per pertanyaan.

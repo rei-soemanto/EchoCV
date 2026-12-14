@@ -50,7 +50,7 @@ flowchart LR
 
 | Part | What it does | Where it runs |
 |---|---|---|
-| Web app (`apps/web`) | Every page, the API routes, in-browser vision, scoring | Vercel, and the team's own server |
+| Web app (`apps/web`) | Every page, the API routes, in-browser vision, scoring | The team's own server |
 | Supabase (`supabase/`) | Sign-in, Postgres with row-level security, private storage | Supabase cloud |
 | Speech service (`services/speech`) | Transcript with fillers, pauses, pace, pitch and volume; vision for uploaded videos | Google Cloud Run, Jakarta |
 | Content scoring | STAR, relevance and clarity of an answer, with one strength and one improvement | Gemini API, paid tier |
@@ -249,7 +249,6 @@ Schema changes are SQL migrations in `supabase/migrations/`.
 
 | Part | Host | How it gets there |
 |---|---|---|
-| Web app | Vercel (`echocv-beta.vercel.app`) | Built on every merge to `main` |
 | Web app | The team's own server (`echocv.ked.my.id`) | A GitHub Actions workflow builds each green commit on `main`, copies it to the server and restarts it |
 | Speech service | Google Cloud Run in Jakarta | CI publishes the image; `deploy/cloud-run.sh` deploys it. It scales to zero when idle and keeps its models in a private bucket |
 | Database, auth, storage | Supabase | Migrations applied with the Supabase CLI |
@@ -286,7 +285,7 @@ flowchart LR
 | Speech service host | A GPU machine or a laptop tunnel | Google Cloud Run in Jakarta, CPU only |
 | Recordings | Deleted right after processing | Kept 7 days for playback, then deleted. Live video is kept only in the user's browser |
 | Target users | IT students and fresh graduates | Any field or industry, with questions written for roles outside the built-in list |
-| Added during development | | Plans and payments, clothing tip, clarity checks, role keywords and words to avoid, bilingual interface, dark theme, a second self-hosted deployment |
+| Added during development | | Plans and payments, clothing tip, clarity checks, role keywords and words to avoid, bilingual interface, dark theme, hosting on the team's own server instead of Vercel |
 
 ## 10. Licences
 
